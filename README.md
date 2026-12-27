@@ -124,7 +124,9 @@ page downloads it, after the page itself has loaded.
 
 ## Late, needs an update, behind schedule
 
-- **Late:** started, and more than 10 days past its end date.
+- **Late:** started, and more than 10 days past its end date. A task with no
+  end date is never late, and never makes a task waiting on it, its milestone or
+  its sub-team late: its expected dates are a guess for the timeline only.
 - **Needs an update:** still in To do or Backlog more than 15 days after its
   start date, or in review that long past its end date. Never counted as late.
 - **Behind schedule** (a sub-team): two or more late tasks that make up at

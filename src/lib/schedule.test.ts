@@ -25,6 +25,9 @@ function task(over: Partial<ScheduleTask> & { id: string }): ScheduleTask {
   };
 }
 
+/** Planned dates from today, for this many days. */
+const lasting = (days: number) => ({ plannedStart: ASOF, plannedEnd: addDays(ASOF, days) });
+
 function input(over: Partial<ScheduleInput>): ScheduleInput {
   return { tasks: [], edges: [], milestones: [], asOf: ASOF, ...over };
 }
@@ -188,6 +191,63 @@ describe("late", () => {
   });
 });
 
+describe("a task with no end date", () => {
+  // Undated work of 40 days, holding up a dated task due in 5.
+  const waitingOnUndated = (over: Partial<ScheduleTask> = {}) =>
+    input({
+      tasks: [
+        task({ id: "undated", status: "IN_PROGRESS", estimateDays: 40, milestoneId: "m1", ...over }),
+        task({ id: "dated", status: "IN_PROGRESS", ...lasting(5) }),
+      ],
+      edges: [{ predecessorId: "undated", successorId: "dated", lagDays: 0 }],
+      milestones: [{ id: "m1", name: "Freeze", targetDate: addDays(ASOF, 3) }],
+    });
+
+  it("is never late, whatever its status or start date", () => {
+    for (const status of ["BACKLOG", "TODO", "IN_PROGRESS", "BLOCKED", "IN_REVIEW", "DONE"] as const) {
+      const result = computeSchedule(waitingOnUndated({ status, plannedStart: addDays(ASOF, -90) }));
+      expect(result.tasks.get("undated")).toMatchObject({ lateDays: 0, planVarianceDays: null, isCritical: false });
+    }
+  });
+
+  it("does not make a task waiting on it, its milestone or a sub-team late", () => {
+    const tasks = ["a", "b"].flatMap((id) => [
+      task({ id: `${id}0`, status: "IN_PROGRESS", estimateDays: 40, milestoneId: "m1" }),
+      task({ id, status: "IN_PROGRESS", ...lasting(5) }),
+    ]);
+    const scenario = input({
+      tasks,
+      edges: ["a", "b"].map((id) => ({ predecessorId: `${id}0`, successorId: id, lagDays: 0 })),
+      milestones: [{ id: "m1", name: "Freeze", targetDate: addDays(ASOF, 3) }],
+    });
+    const result = computeSchedule(scenario);
+    expect(result.tasks.get("a")).toMatchObject({ lateDays: 0, planVarianceDays: 0 });
+    expect(result.milestones[0]).toMatchObject({ varianceDays: 0, hasFeedingWork: false });
+    expect(computeTeamHealth(scenario, result)[0]).toMatchObject({ lateTasks: 0, undatedTasks: 2, health: "ON_TRACK" });
+    // With end dates, the same work does hold them up.
+    const dated = { ...scenario, tasks: tasks.map((t) => (t.plannedEnd ? t : { ...t, ...lasting(40) })) };
+    const held = computeSchedule(dated);
+    expect(held.tasks.get("a")!.lateDays).toBe(40);
+    expect(held.milestones[0].varianceDays).toBe(37);
+    expect(computeTeamHealth(dated, held)[0].health).toBe("BEHIND");
+  });
+
+  it("still passes on the lateness of dated work before it", () => {
+    const scenario = waitingOnUndated();
+    scenario.tasks.push(task({ id: "first", status: "IN_PROGRESS", ...lasting(20) }));
+    scenario.edges.push({ predecessorId: "first", successorId: "undated", lagDays: 0 });
+    const result = computeSchedule(scenario);
+    // Held up by the 20 real days, not by the 40 guessed after them.
+    expect(result.tasks.get("dated")!.planVarianceDays).toBe(20);
+    expect(result.milestones[0].varianceDays).toBe(17);
+  });
+
+  it("can still be asked about in a what-if", () => {
+    const impact = simulateDelay(waitingOnUndated(), "undated", 7);
+    expect(impact.affectedTasks.map((t) => [t.id, t.shiftDays])).toEqual([["undated", 7], ["dated", 7]]);
+  });
+});
+
 describe("needs an update", () => {
   const update = (over: Partial<ScheduleTask>, others: Partial<ScheduleInput> = {}) =>
     computeSchedule(input({ ...others, tasks: [task({ id: "a", ...over }), ...(others.tasks ?? [])] })).tasks.get("a")!.needsUpdate;
@@ -318,8 +378,8 @@ describe("computeSchedule slack and critical path", () => {
     const result = computeSchedule(
       input({
         tasks: [
-          task({ id: "long", estimateDays: 10, milestoneId: "m1" }),
-          task({ id: "short", estimateDays: 2, milestoneId: "m1" }),
+          task({ id: "long", ...lasting(10), milestoneId: "m1" }),
+          task({ id: "short", ...lasting(2), milestoneId: "m1" }),
         ],
         milestones: [{ id: "m1", name: "Field trial", targetDate: addDays(ASOF, 10) }],
       }),
@@ -333,7 +393,7 @@ describe("computeSchedule slack and critical path", () => {
   it("reports negative slack when a milestone cannot be met", () => {
     const result = computeSchedule(
       input({
-        tasks: [task({ id: "a", estimateDays: 20, milestoneId: "m1" })],
+        tasks: [task({ id: "a", ...lasting(20), milestoneId: "m1" })],
         milestones: [{ id: "m1", name: "Design freeze", targetDate: addDays(ASOF, 5) }],
       }),
     );
@@ -356,7 +416,7 @@ describe("computeSchedule slack and critical path", () => {
   it("reports feeding work when tasks are linked to the milestone", () => {
     const result = computeSchedule(
       input({
-        tasks: [task({ id: "a", milestoneId: "m1" })],
+        tasks: [task({ id: "a", ...lasting(5), milestoneId: "m1" })],
         milestones: [{ id: "m1", name: "Kickoff", targetDate: addDays(ASOF, 3) }],
       }),
     );
@@ -398,7 +458,7 @@ describe("simulateDelay", () => {
     tasks: [
       task({ id: "machining", teamId: "chassis", estimateDays: 10, milestoneId: "trial" }),
       task({ id: "wiring", teamId: "avionics", estimateDays: 4, milestoneId: "trial" }),
-      task({ id: "integration", teamId: "systems", estimateDays: 5, milestoneId: "trial" }),
+      task({ id: "integration", teamId: "systems", plannedStart: addDays(ASOF, 10), plannedEnd: addDays(ASOF, 15), milestoneId: "trial" }),
       task({ id: "outreach", teamId: "comms", estimateDays: 3 }),
     ],
     edges: [

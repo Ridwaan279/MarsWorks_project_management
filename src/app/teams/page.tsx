@@ -70,7 +70,7 @@ export default async function TeamsPage() {
         <p className="text-base text-ink-2 text-pretty">
           {undated.length === 0
             ? `All ${openTasks.length} open tasks have an end date.`
-            : `${openTasks.length - undated.length} of ${openTasks.length} open tasks have an end date. The rest can't be forecast, or warn the teams waiting on them.`}
+            : `${openTasks.length - undated.length} of ${openTasks.length} open tasks have an end date. The rest never count as late.`}
         </p>
       </PageHeader>
 
@@ -151,7 +151,8 @@ export default async function TeamsPage() {
             lib/schedule.ts. */}
         <dl className="mt-6 grid gap-x-16 gap-y-4 text-sm sm:grid-cols-2">
           <Meaning term="Late">
-            Started, and more than {LATE_AFTER_DAYS} days past its end date.
+            Started, and more than {LATE_AFTER_DAYS} days past its end date. A task with no end date is never late,
+            and never makes another task or a sub-team late.
           </Meaning>
           <Meaning term="Behind schedule">
             {BEHIND_MIN_TASKS} or more late tasks that make up at least a quarter of the sub-team&rsquo;s open work.

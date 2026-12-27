@@ -1049,7 +1049,7 @@ export function TaskDrawer({
                         ? `By ${format(task.plannedEnd, "d MMM")}`
                         : "No dates set"
                   }
-                  reason={task.plannedEnd ? "The dates set on this task." : "Without a planned end date it can't be late, or warn anyone."}
+                  reason={task.plannedEnd ? "The dates set on this task." : "With no end date it never counts as late, and can't make other work late."}
                   tone={task.plannedEnd ? undefined : "warning"}
                 />
                 {task.status === "DONE" ? null : (
@@ -1075,16 +1075,18 @@ export function TaskDrawer({
                         tone="warning"
                       />
                     ) : null}
-                    <ScheduleRow
-                      label="Spare time"
-                      value={spareTimeLabel(scheduled.slackDays)}
-                      reason={spareTimeReason(
-                        scheduled,
-                        (id) => allTasks.find((t) => t.id === id),
-                        (id) => milestones.find((m) => m.id === id)?.name,
-                      )}
-                      tone={scheduled.slackDays < 0 ? "danger" : scheduled.slackDays === 0 ? "accent" : undefined}
-                    />
+                    {task.plannedEnd ? (
+                      <ScheduleRow
+                        label="Spare time"
+                        value={spareTimeLabel(scheduled.slackDays)}
+                        reason={spareTimeReason(
+                          scheduled,
+                          (id) => allTasks.find((t) => t.id === id),
+                          (id) => milestones.find((m) => m.id === id)?.name,
+                        )}
+                        tone={scheduled.slackDays < 0 ? "danger" : scheduled.slackDays === 0 ? "accent" : undefined}
+                      />
+                    ) : null}
                   </>
                 )}
               </dl>

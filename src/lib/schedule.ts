@@ -9,6 +9,10 @@
  *   -- then it keeps its planned length from that point -- or when its planned
  *   end has passed and it is not done, when it is expected today: overdue.
  *   A task with no planned dates is expected from today, for its estimate.
+ * - A task with no end date never makes anything late: not itself, not a task
+ *   that waits on it, not its milestone and not its sub-team. Its expected
+ *   dates are a guess, for drawing it on the timeline. Only lateness it is
+ *   handed by dated work it waits on is passed along.
  * - Late: started, not done, and expected more than LATE_AFTER_DAYS after its
  *   planned end. Work that has not started, or is waiting for review, is never
  *   late.
@@ -59,7 +63,9 @@ export interface ScheduleTask {
   /**
    * Extra days injected by a what-if run. Added straight to the work that is
    * left, so "slips by 10 days" moves the finish date by exactly 10 days
-   * whatever fraction of the task is already complete.
+   * whatever fraction of the task is already complete. Set at all, even to 0,
+   * it makes the task count as if it had an end date, because the run is about
+   * what that task does to the others.
    */
   simulatedDelayDays?: number;
 }
@@ -124,7 +130,8 @@ export interface ScheduledTask {
   /** Spare time: days it can finish later than expected. Negative means late
    *  already for whatever `limitedBy` names. */
   slackDays: number;
-  /** No spare time: if it runs late, so does what it is limited by. */
+  /** No spare time: if it runs late, so does what it is limited by. Never said
+   *  of a task with no end date, which has nothing to run late against. */
   isCritical: boolean;
   /**
    * Expected finish against the team's own planned end date. Positive means
@@ -193,9 +200,9 @@ export interface MilestoneForecast {
   /** Positive means late. */
   varianceDays: number;
   /**
-   * Whether any task actually feeds this milestone. False means the forecast
+   * Whether any work with an end date feeds this milestone. False means the forecast
    * is just the target date echoed back, which must never be presented as
-   * "on time" -- it means nobody has linked work to it.
+   * "on time" -- it means nobody has linked dated work to it.
    */
   hasFeedingWork: boolean;
 }
@@ -233,6 +240,11 @@ function plannedSpan(task: ScheduleTask): number | null {
   if (!task.plannedStart || !task.plannedEnd) return null;
   const span = daysBetween(startOfDay(task.plannedStart), startOfDay(task.plannedEnd));
   return span >= 0 ? span : null;
+}
+
+/** Whether a task's own dates may push other work: see the rules at the top. */
+function countsForOthers(task: ScheduleTask): boolean {
+  return Boolean(task.plannedEnd) || task.simulatedDelayDays !== undefined;
 }
 
 /** Work left on a task, in days, never negative. */
@@ -343,6 +355,9 @@ export function computeSchedule(input: ScheduleInput): ScheduleResult {
   const earliestStart = new Map<string, Date>();
   const earliestFinish = new Map<string, Date>();
   const because = new Map<string, ExpectedBecause>();
+  // The finish that dated work and milestones are held to. A task with no end
+  // date has none of its own, only what the dated work before it hands on.
+  const firmFinish = new Map<string, Date>();
 
   for (const id of solveOrder) {
     const task = byId.get(id)!;
@@ -357,6 +372,7 @@ export function computeSchedule(input: ScheduleInput): ScheduleResult {
       earliestStart.set(id, start);
       earliestFinish.set(id, addDays(finish < start ? start : finish, simulated));
       because.set(id, { kind: "done" });
+      if (countsForOthers(task)) firmFinish.set(id, earliestFinish.get(id)!);
       continue;
     }
 
@@ -371,12 +387,19 @@ export function computeSchedule(input: ScheduleInput): ScheduleResult {
       start = startOfDay(task.earliestStart);
       reason = { kind: "notBefore" };
     }
+    const counts = countsForOthers(task);
     for (const edge of graph.predecessors.get(id)!) {
       // Ignore edges that run back into a cycle; they have no valid finish yet.
       if (cyclicSet.has(id) && cyclicSet.has(edge.predecessorId)) continue;
       // Finished work no longer holds anything up.
       if (isComplete(byId.get(edge.predecessorId)!.status)) continue;
-      const predFinish = earliestFinish.get(edge.predecessorId);
+      const firm = firmFinish.get(edge.predecessorId);
+      if (firm && !counts) {
+        const handedOn = addDays(firm, edge.lagDays);
+        const soFar = firmFinish.get(id);
+        if (!soFar || handedOn > soFar) firmFinish.set(id, handedOn);
+      }
+      const predFinish = counts ? firm : earliestFinish.get(edge.predecessorId);
       if (!predFinish) continue;
       const candidate = addDays(predFinish, edge.lagDays);
       if (candidate > start) {
@@ -395,6 +418,7 @@ export function computeSchedule(input: ScheduleInput): ScheduleResult {
     }
     earliestStart.set(id, start);
     earliestFinish.set(id, addDays(finish, simulated));
+    if (counts) firmFinish.set(id, earliestFinish.get(id)!);
     because.set(id, reason);
   }
 
@@ -432,8 +456,9 @@ export function computeSchedule(input: ScheduleInput): ScheduleResult {
       }
     }
 
-    // Starting as much later as finishing, for the same length of work.
-    const length = daysBetween(earliestStart.get(id)!, earliestFinish.get(id)!);
+    // Starting as much later as finishing, for the same length of work. The
+    // guessed length of undated work is not held against what comes before it.
+    const length = countsForOthers(task) ? daysBetween(earliestStart.get(id)!, earliestFinish.get(id)!) : 0;
     latestFinish.set(id, finish);
     latestStart.set(id, addDays(finish, -length));
     limitedBy.set(id, limit);
@@ -459,7 +484,7 @@ export function computeSchedule(input: ScheduleInput): ScheduleResult {
       latestFinish: lf,
       limitedBy: limitedBy.get(task.id)!,
       slackDays,
-      isCritical: slackDays <= 0 && !done,
+      isCritical: slackDays <= 0 && !done && Boolean(task.plannedEnd),
       planVarianceDays,
       lateDays: lateDaysOf(task.status, planVarianceDays),
       needsUpdate: needsUpdateOf(task, waiting, asOf),
@@ -467,18 +492,18 @@ export function computeSchedule(input: ScheduleInput): ScheduleResult {
   }
 
   const milestones: MilestoneForecast[] = input.milestones.map((milestone) => {
-    const feeding = input.tasks.filter((t) => t.milestoneId === milestone.id);
-    // A milestone with no work attached is reported at its target rather than
+    const feeding = input.tasks.flatMap((t) => {
+      const finish = t.milestoneId === milestone.id ? firmFinish.get(t.id) : undefined;
+      return finish ? [finish] : [];
+    });
+    // A milestone with no dated work attached is reported at its target rather than
     // at the epoch. Where work does feed it, the forecast is that work's finish
     // and nothing else -- seeding the reduce with the target would clamp the
     // result and hide both early delivery and the true size of a slip.
     const forecastDate =
       feeding.length === 0
         ? startOfDay(milestone.targetDate)
-        : feeding.reduce<Date>((latest, task) => {
-            const finish = earliestFinish.get(task.id)!;
-            return finish > latest ? finish : latest;
-          }, earliestFinish.get(feeding[0].id)!);
+        : feeding.reduce((latest, finish) => (finish > latest ? finish : latest));
     return {
       id: milestone.id,
       name: milestone.name,
@@ -524,7 +549,12 @@ export function simulateDelay(
   taskId: string,
   delayDays: number,
 ): DelayImpact {
-  const baseline = computeSchedule(input);
+  const baseline = computeSchedule({
+    ...input,
+    tasks: input.tasks.map((task) =>
+      task.id === taskId ? { ...task, simulatedDelayDays: task.simulatedDelayDays ?? 0 } : task,
+    ),
+  });
 
   const delayed: ScheduleInput = {
     ...input,

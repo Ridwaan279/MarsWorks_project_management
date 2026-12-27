@@ -825,7 +825,7 @@ export function Timeline({
                                 ) : null}
                                 <Link
                                   href={`/impact?task=${task.id}`}
-                                  title={`${task.key}: ${task.title}${whoText ? `\n${whoText}` : ""}\n${done ? "Done" : `Expected ${format(new Date(sched.earliestStart as unknown as string), "d MMM")} – ${format(new Date(sched.earliestFinish as unknown as string), "d MMM")}`}${lateBy > 0 ? `\n${lateBy} days late` : ""}${done ? "" : `\n${spareTimeLabel(sched.slackDays)}`}`}
+                                  title={`${task.key}: ${task.title}${whoText ? `\n${whoText}` : ""}\n${done ? "Done" : `Expected ${format(new Date(sched.earliestStart as unknown as string), "d MMM")} – ${format(new Date(sched.earliestFinish as unknown as string), "d MMM")}`}${lateBy > 0 ? `\n${lateBy} days late` : ""}${done ? "" : task.plannedEnd ? `\n${spareTimeLabel(sched.slackDays)}` : "\nNo end date"}`}
                                   style={{
                                     left: barLeft,
                                     width,

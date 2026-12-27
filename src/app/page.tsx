@@ -139,7 +139,7 @@ export default async function OverviewPage() {
                             {health.staleTasks} {health.staleTasks === 1 ? "needs" : "need"} an update
                           </span>
                         ) : health.undatedTasks > 0 ? (
-                          <span className="font-medium text-warning tabular-nums">
+                          <span className="tabular-nums">
                             {health.undatedTasks} without an end date
                           </span>
                         ) : health.forecastFinish ? (
@@ -222,7 +222,7 @@ export default async function OverviewPage() {
             <SectionHeading>Milestones</SectionHeading>
             {milestones.length > 0 && !anyMilestoneWork ? (
               <p className="mt-1 text-sm text-ink-2 text-pretty">
-                No tasks are linked to these yet, so there is no forecast for them.
+                No tasks with an end date are linked to these yet, so there is no forecast for them.
               </p>
             ) : null}
             <ul data-tour="milestones" className="mt-2 divide-y divide-line">

@@ -23,8 +23,9 @@ function render(overrides: Partial<TaskView>, scheduled?: ScheduledTask) {
 describe("task priority and no-spare-time badges", () => {
   // Two independent tasks: the longer task determines the project finish,
   // even when the shorter task has a higher manually assigned priority.
-  const longTask = { ...task, id: "long", estimateDays: 10 };
-  const shortTask = { ...task, id: "short", estimateDays: 1 };
+  const plannedStart = new Date("2026-10-27");
+  const longTask = { ...task, id: "long", plannedStart, plannedEnd: new Date("2026-11-06") };
+  const shortTask = { ...task, id: "short", plannedStart, plannedEnd: new Date("2026-10-28") };
   const schedule = computeSchedule({ tasks: [longTask, shortTask], edges: [], milestones: [], asOf: new Date("2026-10-27") });
   const onPath = schedule.tasks.get("long")!;
   const offPath = schedule.tasks.get("short")!;
