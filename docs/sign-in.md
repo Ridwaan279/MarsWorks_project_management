@@ -22,8 +22,8 @@ Supabase Auth users or a new database role. If a member sees all teams by defaul
 check that their existing Member row has the correct `teamId` and linked email.
 
 - **Everyone on the team list has an account already** (`prisma/members.ts`).
-  Signing in finds it by their university address, which is loaded once (Part 3
-  below); someone added to the list later is found by name the first time.
+  Signing in finds it by their university address and nothing else, so everyone
+  needs theirs in the database (Part 3 below).
 - **Anyone else at the university** who signs in is view-only, like a guest,
   with a line saying to ask a project lead if they are on the team. No account
   is made for them, and they never appear in the assignee lists.
@@ -98,18 +98,18 @@ straight into the database instead:
 2. Paste in the SQL file you were sent alongside this change (it sets the
    address of everyone on the team list) and click **Run**.
 
-Without this, people are matched by name the first time they sign in. That
-works for most, but not where the team list and the university disagree --
-"Matt" and "Matthew", say -- and someone not matched is view-only until their
-address is added.
+Without an address on file someone is view-only, even if they are on the team
+list. Names are never used to work out who someone is.
 
 ## Day to day
 
 - **Someone's role changes** (a new team lead): change their `role` in
   `prisma/members.ts`. The next deploy applies it.
-- **Someone joins**: add them to `prisma/members.ts`. They are linked by name
-  when they first sign in; to be certain, also put their address in Supabase
-  (**Table Editor > Member**, their row, `email`).
+- **Someone joins**: add them to `prisma/members.ts`. Once that has deployed, put
+  their university address in Supabase (**Table Editor > Member**, their row,
+  `email`). Until then they are view-only.
+- **Someone leaves**: clear their `email` in Supabase to make them view-only the
+  next time they sign in. A session they already have lasts up to 30 days.
 - **Signing out**: click your initials, top right.
 - **A session lasts 30 days**, then Google is asked again.
 

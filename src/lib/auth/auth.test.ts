@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { safeNext } from "./config";
 import { checkIdentity } from "./google";
-import { matchByName } from "./match";
 import { canDeleteTasks } from "./roles";
 import { signToken, verifyToken, pkceChallenge } from "./token";
 
@@ -62,9 +61,6 @@ describe("who Google says signed in", () => {
       ok: true,
       identity: {
         email: "jdoe99@sheffield.ac.uk",
-        name: "Mohammad Ridwaan Joomun",
-        givenName: "Mohammad Ridwaan",
-        familyName: "Joomun",
       },
     });
   });
@@ -93,31 +89,6 @@ describe("who Google says signed in", () => {
       reason: "invalid",
     });
     expect(checkIdentity("garbage", expected)).toMatchObject({ reason: "invalid" });
-  });
-});
-
-describe("linking a first sign-in to the team list", () => {
-  const unclaimed = [
-    { id: "ridwaan", name: "Ridwaan Joomun" },
-    { id: "jack-s", name: "Jack Sutton" },
-    { id: "jack-h", name: "Jack Hamer" },
-  ];
-  const person = (name: string, givenName: string, familyName: string) => ({
-    email: "x@sheffield.ac.uk",
-    name,
-    givenName,
-    familyName,
-  });
-
-  it("finds someone whose university name has an extra given name", () => {
-    expect(matchByName(person("Mohammad Ridwaan Joomun", "Mohammad Ridwaan", "Joomun"), unclaimed)).toBe("ridwaan");
-    expect(matchByName(person("Jack Sutton", "Jack", "Sutton"), unclaimed)).toBe("jack-s");
-  });
-
-  it("makes no guess when the name is someone else's or ambiguous", () => {
-    expect(matchByName(person("Jack Smith", "Jack", "Smith"), unclaimed)).toBeNull();
-    const twins = [...unclaimed, { id: "other", name: "Jack Sutton" }];
-    expect(matchByName(person("Jack Sutton", "Jack", "Sutton"), twins)).toBeNull();
   });
 });
 

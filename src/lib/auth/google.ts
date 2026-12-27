@@ -64,9 +64,6 @@ export async function exchangeCode(input: {
 
 export interface Identity {
   email: string;
-  name: string;
-  givenName: string;
-  familyName: string;
 }
 
 export type IdentityCheck =
@@ -107,9 +104,5 @@ export function checkIdentity(
     return { ok: false, reason: "domain" };
   }
 
-  const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-  const givenName = text(claims.given_name);
-  const familyName = text(claims.family_name);
-  const name = text(claims.name) || [givenName, familyName].filter(Boolean).join(" ") || email.split("@")[0];
-  return { ok: true, identity: { email, name, givenName, familyName } };
+  return { ok: true, identity: { email } };
 }

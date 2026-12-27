@@ -36,12 +36,13 @@ beforeEach(() => {
   for (const [name, value] of Object.entries({ GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "x", AUTH_SECRET: secret, AUTH_URL: base })) vi.stubEnv(name, value);
   for (const fn of Object.values(db)) fn.mockReset();
   db.findFirst.mockResolvedValue(null);
-  db.findMany.mockResolvedValue([{ id: "lead", name: "Alex Lead" }]);
+  // A lead with the stranger's name and no address on file.
+  db.findMany.mockResolvedValue([{ id: "lead", name: "Sam Stranger" }]);
   jar.token = undefined;
 });
 
 describe("signing in from outside the team", () => {
-  it("lets a university account that is not on the team list look, and nothing more", async () => {
+  it("lets a university account that is not on the team list look, and nothing more, whatever their name", async () => {
     const response = await signIn();
     expect(response.headers.get("location")).toBe(`${base}/board`);
     expect(db.create).not.toHaveBeenCalled();
