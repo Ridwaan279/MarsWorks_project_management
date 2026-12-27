@@ -99,7 +99,11 @@ When a new version of `MarsWorksSync.gs` comes out:
    delete it, paste in the new version, and click the save icon.
 2. In the sheet, **MarsWorks > Sync now** (or wait up to five minutes). The
    triggers run the saved code automatically; there is no need to set up
-   again.
+   again. **If Google asks for permission, allow it**, using the account that
+   set the sync up: the sync can pause until you do. The version from 27
+   December 2026 asks once, to send email, for the
+   [weekly reminders](weekly-reminders.md). It sends nothing until they are
+   turned on.
 3. Only if you did Part 3: **Deploy > Manage deployments**, click the pencil,
    set **Version: New version**, then **Deploy**. The web app URL stays the
    same, so nothing changes in Vercel.

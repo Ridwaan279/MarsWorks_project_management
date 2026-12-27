@@ -1,5 +1,9 @@
 # Weekly task reminders
 
+**On hold since 27 December 2026.** The website's half is live but nothing asks
+for it: the team sheet still runs the earlier script, which needs no change. To
+start, follow "Setting up" below.
+
 Each Monday, around 9am, everyone chosen gets one email listing their open
 tasks, with each task's status, end date and a link to it, asking them to check
 the status. Someone with no open tasks gets nothing.
