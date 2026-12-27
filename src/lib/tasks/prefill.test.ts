@@ -36,6 +36,12 @@ describe("new-task links", () => {
     expect(read("task=abc&title=T")).toBeNull();
   });
 
+  it("tells the AI to ask for what it wasn't told, and to take leave blank for an answer", () => {
+    const text = linkInstructions("https://mission.example", project.teams);
+    expect(text).toMatch(/1\. The title\n2\. A quick description.*\n3\. Who it is for\n4\. When it is due\nAsk me for every one/);
+    expect(text).toContain('"leave blank"');
+  });
+
   it("tells the AI the sub-teams but nobody's name", () => {
     const text = linkInstructions("https://mission.example", project.teams);
     expect(text).toContain("https://mission.example/board?new=1");

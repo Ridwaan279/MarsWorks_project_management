@@ -171,6 +171,10 @@ export default async function ConnectPage() {
         </SectionHeading>
         <ul className={`${TEXT} list-disc space-y-1.5 pl-5 marker:text-ink-3`}>
           <li>
+            It asks you for the title, a quick description, who the task is for and when it&apos;s due, unless you&apos;ve already
+            said. Answer, or say &ldquo;leave blank&rdquo; to anything but the title.
+          </li>
+          <li>
             Files are attached as links. Put the file in Google Drive first and give the AI its link; a file uploaded to the chat
             can&apos;t be passed on.
           </li>

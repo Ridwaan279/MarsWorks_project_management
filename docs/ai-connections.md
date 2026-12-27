@@ -22,6 +22,14 @@ opens up further, nothing here needs to change except the wording on the page.
 moves a task. A name that could be two people is sent back as a question, and a
 due date in the past is refused, so neither is ever guessed.
 
+**It asks first.** `create_task` takes `person_said`: for the title,
+description, people and due date, whether the person gave it, said to leave it
+blank, or has not been asked. Until none are "not asked yet" nothing is saved,
+and the app gets the questions to put to them (`src/lib/ai/ask.ts`). Only the
+title can't be left blank. The site can't see the chat, so an app that lies
+about this would get through. An app that was connected before a tool changed
+may need its connection refreshed to see the new version.
+
 Files are links. The site stores no files, and Claude does not pass uploads to
 custom connectors.
 

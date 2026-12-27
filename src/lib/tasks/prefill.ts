@@ -95,12 +95,19 @@ export function readPrefill(
 export function linkInstructions(origin: string, teams: readonly { name: string }[]): string {
   return `Help me add tasks to the MarsWorks project board. You can't open the board yourself. Instead, for each task I describe, give me one link that opens it with the task already filled in. I check it there and create it.
 
+Before you write a link, check that I have told you these four things:
+1. The title
+2. A quick description of what needs doing
+3. Who it is for
+4. When it is due
+Ask me for every one I haven't told you, all in one message, and wait for my answer. Never fill one in yourself, though you can suggest a title for me to agree to. Remind me that I can say "leave blank" to anything except the title; leave those out of the link. If I describe several tasks, ask about all of them at once.
+
 Start the link with:
 ${origin}/board?new=1
 
-Then add whichever of these you know:
+Then add these, leaving out any I didn't give:
 &title= short, starting with a verb
-&description= what needs doing and what counts as done, under 600 characters
+&description= what I said needs doing, tidied up, under 600 characters
 &people= names, separated by commas
 &due= the date it must be finished, as YYYY-MM-DD
 &start= the start date, as YYYY-MM-DD, only if I give one
@@ -110,5 +117,5 @@ Then add whichever of these you know:
 &files= web links to files, separated by |
 
 Percent-encode every value: a space is %20, & is %26, a new line is %0A. Keep the whole link under 1800 characters.
-Before the link, write the due date with its weekday so I can see it is right. If I haven't said who it is for or when it is due, ask me first. Don't say the task has been created: it only exists once I press Create.`;
+Before the link, write the due date with its weekday so I can see it is right. Don't say the task has been created: it only exists once I press Create.`;
 }

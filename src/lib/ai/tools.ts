@@ -5,7 +5,8 @@
  *
  * Everything takes and gives names, as people say them, never ids. A name
  * that could mean two people comes back as a question for the person, and
- * nothing is saved. Every answer says what was saved, weekday included, so a
+ * nothing is saved; so does a new task the person was not asked about (see
+ * ask.ts). Every answer says what was saved, weekday included, so a
  * wrong date is easy to spot.
  */
 import type { McpServer } from "@modelcontextprotocol/server";
@@ -18,6 +19,7 @@ import { loadProjectSnapshot, type ProjectSnapshot, type TaskView } from "@/lib/
 import { searchTerms, searchText } from "@/lib/search";
 import { pokeSheet } from "@/lib/sheets/poke";
 import { createTask, hostnameOf, newTask } from "@/lib/tasks/create";
+import { personSaid, stillToAsk, withBlanks } from "./ask";
 import type { AiCaller } from "./connection";
 import { matchNamed, matchPerson } from "./match";
 
@@ -235,15 +237,16 @@ export function registerTools(server: McpServer, me: AiCaller["member"], origin:
     {
       title: "Create a task",
       description:
-        "Put a new task on the MarsWorks board, where the whole team sees it at once. Call project_info first for today's date and the names. If who it is for or when it is due is unclear, ask before creating. Afterwards, tell the person what was saved, with the due date and the link.",
+        "Put a new task on the MarsWorks board, where the whole team sees it at once. Call project_info first for today's date and the names. The title, description, who it is for and the due date come from the person, never from you: ask for any they have not given, all in one message, and tell them they can say \"leave blank\". With several tasks, ask about all of them at once. Afterwards, tell the person what was saved, with the due date and the link.",
       inputSchema: z.object({
         title: z.string().min(1).max(200).describe("Short, starting with a verb: Machine the suspension uprights"),
-        description: z.string().max(10000).optional().describe("What needs doing and what counts as done"),
+        description: z.string().max(10000).optional().describe("What needs doing and what counts as done, from what the person said"),
         people: people.optional(),
         due_date: date.optional().describe("The day it must be finished, YYYY-MM-DD"),
+        person_said: personSaid,
         start_date: date.optional().describe("YYYY-MM-DD. Today if left out"),
         priority: z.enum(keys(PRIORITIES)).optional().describe("medium if left out"),
-        sub_team: z.string().max(100).optional().describe("Left out, it is the sub-team of the first person on the task"),
+        sub_team: z.string().max(100).optional().describe("Left out, it is the sub-team of the first person on the task. Needed when nobody is on it"),
         status: z.enum(["backlog", "to do", "in progress", "in review"]).optional().describe("to do if left out"),
         milestone: z.string().max(200).optional(),
         workstream: z.string().max(200).optional().describe("One of the sub-team's existing workstreams"),
@@ -252,16 +255,19 @@ export function registerTools(server: McpServer, me: AiCaller["member"], origin:
       }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },
-    async (input) =>
+    async (given) =>
       reply(async () => {
+        const questions = stillToAsk(given);
+        if (questions) return questions;
+        const input = withBlanks(given);
         const project = await loadProjectSnapshot();
         const today = projectDateString();
         const assignees = (input.people ?? []).map((name) => person(name, project, me));
         const teamId = input.sub_team
           ? named("sub-team", input.sub_team, project.teams).id
-          : (project.members.find((m) => m.id === (assignees[0]?.id ?? me.id))?.teamId ?? null);
+          : (project.members.find((m) => m.id === assignees[0]?.id)?.teamId ?? null);
         const team = project.teams.find((t) => t.id === teamId);
-        if (!team) throw new Refusal(`Which sub-team is it for? Choose from: ${project.teams.map((t) => t.name).join("; ")}.`);
+        if (!team) throw new Refusal(`Ask the person which sub-team it is for. Choose from: ${project.teams.map((t) => t.name).join("; ")}.`);
         const start = input.start_date ?? today;
         checkDates(start, input.due_date ?? null, today);
 
