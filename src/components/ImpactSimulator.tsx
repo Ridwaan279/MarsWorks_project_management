@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { format } from "date-fns";
 import type { MilestoneView, TaskView, TeamView } from "@/lib/project";
-import { Card, EmptyState, HealthPill, TeamDot, formatDays } from "./ui";
-import { checklistProgress } from "@/lib/progress";
+import { FIELD, HealthLabel, LABEL, PageHeader, SectionHeading, TeamDot, formatDays } from "./ui";
+import { TaskRow } from "./TaskRow";
 
 interface ImpactResponse {
   projectShiftDays: number;
@@ -49,7 +48,6 @@ export function ImpactSimulator({ tasks, teams, milestones, initialTaskId }: Pro
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const teamById = useMemo(() => new Map(teams.map((t) => [t.id, t])), [teams]);
   const selected = tasks.find((t) => t.id === taskId);
 
   useEffect(() => {
@@ -81,246 +79,184 @@ export function ImpactSimulator({ tasks, teams, milestones, initialTaskId }: Pro
     };
   }, [taskId, days]);
 
+  // Everything that moves besides the task being delayed.
+  const otherTasks = result?.affectedTasks.filter((t) => t.id !== taskId) ?? [];
   const otherTeams = result?.affectedTeams.filter((t) => t.teamId !== selected?.teamId) ?? [];
 
+  // The whole result, said once.
+  const moved = result
+    ? [
+        otherTasks.length > 0 ? `${otherTasks.length} other ${otherTasks.length === 1 ? "task" : "tasks"}` : null,
+        otherTeams.length > 0 ? `${otherTeams.length} other ${otherTeams.length === 1 ? "sub-team" : "sub-teams"}` : null,
+        result.affectedMilestones.length > 0
+          ? `${result.affectedMilestones.length} ${result.affectedMilestones.length === 1 ? "milestone" : "milestones"}`
+          : null,
+      ].filter((part): part is string => part !== null)
+    : [];
+  const shift = result?.projectShiftDays ?? 0;
+
   return (
-    <div className="mx-auto max-w-[1200px] space-y-6 px-4 py-8 sm:px-6">
-      <header>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Delay impact</h1>
-        <p className="mt-1 text-sm text-ink-2">
-          Pick a task, say how late it runs, and see which other sub-teams and
-          milestones move as a result. Nothing here is saved.
+    <div className="mx-auto max-w-[78rem] px-4 pt-8 pb-16 sm:px-6 sm:pt-12">
+      <PageHeader title="What if a task runs late?">
+        <p className="text-base text-ink-2 text-pretty">
+          Pick a task and a delay to see what else moves. Nothing here is saved.
         </p>
-      </header>
+      </PageHeader>
 
-      <Card data-tour="controls" className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
-          <div className="space-y-1.5">
-            <label
-              className="block text-[11px] font-medium tracking-wide text-ink-3 uppercase"
-              htmlFor="impact-task"
-            >
-              If this task slips
-            </label>
-            <select
-              id="impact-task"
-              value={taskId}
-              onChange={(e) => setTaskId(e.target.value)}
-              className="w-full min-w-0 rounded-md border border-line bg-elevated px-2.5 py-2 text-sm text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              {teams.map((team) => {
-                const teamTasks = open.filter((t) => t.teamId === team.id);
-                if (teamTasks.length === 0) return null;
-                return (
-                  <optgroup key={team.id} label={team.name}>
-                    {teamTasks.map((task) => (
-                      <option key={task.id} value={task.id}>
-                        {task.key} — {task.title}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <label
-              className="block text-[11px] font-medium tracking-wide text-ink-3 uppercase"
-              htmlFor="impact-days"
-            >
-              By {days} {days === 1 ? "day" : "days"}
-            </label>
-            <input
-              id="impact-days"
-              type="range"
-              min={1}
-              max={60}
-              value={days}
-              onChange={(e) => setDays(Number(e.target.value))}
-              className="h-6 w-full cursor-pointer accent-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            />
-            <div className="flex justify-between text-[10px] text-ink-3">
-              <span>1 day</span>
-              <span>60 days</span>
-            </div>
-          </div>
+      <div data-tour="controls" className="mt-8 grid gap-x-8 gap-y-5 rounded-xl bg-panel p-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="space-y-2">
+          <label className={LABEL} htmlFor="impact-task">
+            Task
+          </label>
+          <select id="impact-task" value={taskId} onChange={(e) => setTaskId(e.target.value)} className={FIELD}>
+            {teams.map((team) => {
+              const teamTasks = open.filter((t) => t.teamId === team.id);
+              if (teamTasks.length === 0) return null;
+              return (
+                <optgroup key={team.id} label={team.name}>
+                  {teamTasks.map((task) => (
+                    <option key={task.id} value={task.id}>
+                      {task.key}: {task.title}
+                    </option>
+                  ))}
+                </optgroup>
+              );
+            })}
+          </select>
         </div>
 
-        {selected ? (
-          <p className="text-xs text-ink-3">
-            <TeamDot colour={teamById.get(selected.teamId)?.colour ?? "#64748b"} />{" "}
-            <span className="ml-1">
-              {teamById.get(selected.teamId)?.name}
-              {checklistProgress(selected)
-                ? ` · ${checklistProgress(selected)!.done} of ${checklistProgress(selected)!.total} checklist items done`
-                : null}
-            </span>
-          </p>
-        ) : null}
-      </Card>
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between gap-3">
+            <label className={LABEL} htmlFor="impact-days">
+              How late
+            </label>
+            <output htmlFor="impact-days" className="text-sm font-semibold tabular-nums">
+              {days} {days === 1 ? "day" : "days"}
+            </output>
+          </div>
+          <input
+            id="impact-days"
+            type="range"
+            min={1}
+            max={60}
+            value={days}
+            onChange={(e) => setDays(Number(e.target.value))}
+            className="h-9 w-full cursor-pointer rounded accent-[var(--color-accent)] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          />
+        </div>
+      </div>
 
-      <p aria-live="polite" className="text-sm text-danger">
-        {error}
-      </p>
+      {error ? (
+        <p role="alert" className="mt-6 text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
 
       {result ? (
-        <div className={loading ? "space-y-6 opacity-60" : "space-y-6"}>
-          <div data-tour="result" className="grid gap-3 sm:grid-cols-3">
-            <Card className="space-y-1">
-              <p className="text-[11px] tracking-wide text-ink-3 uppercase">
-                Other sub-teams hit
-              </p>
-              <p className="text-2xl font-semibold tabular-nums">{otherTeams.length}</p>
-              <p className="text-xs text-ink-3">
-                of {teams.length - 1} teams besides this one
-              </p>
-            </Card>
-            <Card className="space-y-1">
-              <p className="text-[11px] tracking-wide text-ink-3 uppercase">
-                Tasks pushed back
-              </p>
-              <p className="text-2xl font-semibold tabular-nums">
-                {result.affectedTasks.length}
-              </p>
-              <p className="text-xs text-ink-3">including the delayed task itself</p>
-            </Card>
-            <Card className="space-y-1">
-              <p className="text-[11px] tracking-wide text-ink-3 uppercase">
-                Project finish moves
-              </p>
-              <p
-                className={
-                  result.projectShiftDays > 0
-                    ? "text-2xl font-semibold tabular-nums text-danger"
-                    : "text-2xl font-semibold tabular-nums text-success"
-                }
-              >
-                {result.projectShiftDays > 0 ? `+${result.projectShiftDays}` : "0"} d
-              </p>
-              <p className="text-xs text-ink-3">
-                {result.projectShiftDays === 0
-                  ? "absorbed by spare time"
-                  : "beyond today's forecast"}
-              </p>
-            </Card>
+        <div className={loading ? "opacity-60" : undefined}>
+          <div data-tour="result" aria-live="polite" className="mt-10 max-w-3xl space-y-2">
+            <h2 className="text-2xl leading-snug font-bold tracking-tight text-balance">
+              {moved.length === 0
+                ? "Nothing else moves."
+                : `${new Intl.ListFormat("en-GB").format(moved)} ${moved.length === 1 && moved[0].startsWith("1 ") ? "moves" : "move"}.`}
+            </h2>
+            <p className="text-base text-ink-2 text-pretty">
+              {shift > 0 ? (
+                <>
+                  The project finishes{" "}
+                  <span className="font-semibold text-danger">
+                    {shift} {shift === 1 ? "day" : "days"} later
+                  </span>{" "}
+                  than today&apos;s forecast.
+                </>
+              ) : (
+                "The project still finishes when it was going to."
+              )}
+            </p>
           </div>
 
-          <section className="space-y-3">
-            <h2 className="text-sm font-semibold text-ink-2">Milestones affected</h2>
-            {result.affectedMilestones.length === 0 ? (
-              <EmptyState
-                title="No milestone moves."
-                hint="There is enough spare time between this task and every milestone."
-              />
-            ) : (
-              <ul className="space-y-2">
-                {result.affectedMilestones.map((milestone) => {
-                  const target = milestones.find((m) => m.id === milestone.id);
-                  return (
-                    <li
-                      key={milestone.id}
-                      className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3"
-                    >
-                      <span className="min-w-0 flex-1 text-sm font-medium">
-                        {milestone.name}
-                        {target ? (
-                          <span className="ml-2 text-xs font-normal text-ink-3">
-                            target {format(new Date(target.targetDate), "d MMM")}
+          <div className="mt-10 grid items-start gap-x-16 gap-y-12 lg:grid-cols-2">
+            {otherTasks.length > 0 ? (
+              <section className="min-w-0">
+                <SectionHeading count={otherTasks.length}>Tasks pushed back</SectionHeading>
+                <ul className="mt-2 divide-y divide-line">
+                  {otherTasks.map((task) => (
+                    <TaskRow
+                      key={task.id}
+                      href={`/board?task=${task.id}`}
+                      colour={task.colour}
+                      title={task.title}
+                      detail={`${task.teamName}, ${task.key}`}
+                      value={<Later days={task.shiftDays} />}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
+            {otherTeams.length > 0 || result.affectedMilestones.length > 0 ? (
+              <div className="min-w-0 space-y-12">
+                {result.affectedMilestones.length > 0 ? (
+                  <section>
+                    <SectionHeading>Milestones</SectionHeading>
+                    <ul className="mt-2 divide-y divide-line">
+                      {result.affectedMilestones.map((milestone) => {
+                        const target = milestones.find((m) => m.id === milestone.id);
+                        return (
+                          <li key={milestone.id} className="flex items-start gap-4 py-2.5">
+                            <div className="min-w-0 flex-1">
+                              <p className="text-[15px] leading-snug font-medium">{milestone.name}</p>
+                              <p className="mt-0.5 text-sm text-ink-2">
+                                {target ? `Due ${format(new Date(target.targetDate), "d MMM")}. ` : null}
+                                Was {formatDays(milestone.varianceBefore)}, now{" "}
+                                <HealthLabel
+                                  level={
+                                    milestone.varianceAfter > 2 ? "BEHIND" : milestone.varianceAfter > 0 ? "AT_RISK" : "ON_TRACK"
+                                  }
+                                  label={formatDays(milestone.varianceAfter)}
+                                />
+                              </p>
+                            </div>
+                            <Later days={milestone.shiftDays} />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
+                ) : null}
+
+                {otherTeams.length > 0 ? (
+                  <section>
+                    <SectionHeading>Other sub-teams</SectionHeading>
+                    <ul className="mt-2 divide-y divide-line">
+                      {otherTeams.map((team) => (
+                        <li key={team.teamId} className="flex items-center gap-3 py-2.5">
+                          <TeamDot colour={team.colour} />
+                          <span className="min-w-0 flex-1 truncate text-[15px] font-medium">{team.name}</span>
+                          <span className="text-sm text-ink-2 tabular-nums">
+                            {team.taskCount} {team.taskCount === 1 ? "task" : "tasks"}, up to
                           </span>
-                        ) : null}
-                      </span>
-                      <span className="text-xs text-ink-3">
-                        was {formatDays(milestone.varianceBefore)}
-                      </span>
-                      <span aria-hidden className="text-ink-3">
-                        &rarr;
-                      </span>
-                      <HealthPill
-                        level={
-                          milestone.varianceAfter > 2
-                            ? "BEHIND"
-                            : milestone.varianceAfter > 0
-                              ? "AT_RISK"
-                              : "ON_TRACK"
-                        }
-                        label={formatDays(milestone.varianceAfter)}
-                      />
-                      <span className="text-xs font-medium tabular-nums text-danger">
-                        +{milestone.shiftDays}d
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-
-          <section className="grid gap-4 lg:grid-cols-2">
-            <div className="space-y-3">
-              <h2 className="text-sm font-semibold text-ink-2">
-                Knock-on to other sub-teams
-              </h2>
-              {otherTeams.length === 0 ? (
-                <EmptyState
-                  title="No other sub-team is affected."
-                  hint="This delay stays inside its own team."
-                />
-              ) : (
-                <ul className="space-y-2">
-                  {otherTeams.map((team) => (
-                    <li
-                      key={team.teamId}
-                      className="flex items-center gap-3 rounded-lg border border-line bg-panel px-4 py-3"
-                    >
-                      <TeamDot colour={team.colour} />
-                      <span className="min-w-0 flex-1 truncate text-sm">{team.name}</span>
-                      <span className="text-xs text-ink-3">
-                        {team.taskCount} {team.taskCount === 1 ? "task" : "tasks"}
-                      </span>
-                      <span className="text-xs font-medium tabular-nums text-danger">
-                        up to +{team.shiftDays}d
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="space-y-3">
-              <h2 className="text-sm font-semibold text-ink-2">Tasks pushed back</h2>
-              {result.affectedTasks.length === 0 ? (
-                <EmptyState title="Nothing moves." />
-              ) : (
-                <ul className="overscroll-none-safe max-h-96 space-y-2 overflow-y-auto pr-1">
-                  {result.affectedTasks.map((task) => (
-                    <li key={task.id}>
-                      <Link
-                        href={`/board?task=${task.id}`}
-                        className="flex items-center gap-3 rounded-lg border border-line bg-panel px-3 py-2.5 transition-colors hover:bg-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                      >
-                        <TeamDot colour={task.colour} />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm">{task.title}</p>
-                          <p className="text-xs text-ink-3">
-                            <span className="font-mono">{task.key}</span> &middot;{" "}
-                            {task.teamName}
-                          </p>
-                        </div>
-                        <span className="shrink-0 text-xs font-medium tabular-nums text-danger">
-                          +{task.shiftDays}d
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
+                          <Later days={team.shiftDays} />
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         </div>
       ) : loading ? (
-        <p className="text-sm text-ink-3">Running the simulation…</p>
+        <p className="mt-10 text-sm text-ink-2">Working it out…</p>
       ) : null}
     </div>
+  );
+}
+
+function Later({ days }: { days: number }) {
+  return (
+    <span className="shrink-0 text-sm font-medium text-danger tabular-nums">
+      {days} {days === 1 ? "day" : "days"} later
+    </span>
   );
 }

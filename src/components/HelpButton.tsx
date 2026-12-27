@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
+import { BUTTON_ICON, BUTTON_PLAIN, BUTTON_PRIMARY } from "./ui";
 
 interface Step {
   heading: string;
@@ -22,21 +23,21 @@ interface Guide {
 
 const GUIDES: Record<string, Guide> = {
   "/": {
-    title: "Project overview",
+    title: "Overview",
     steps: [
       {
         heading: "Start here",
-        body: "This line says how many sub-teams are behind their own plan, and how much work carries no end date. Undated work cannot be forecast, so it is the first thing to fix.",
+        body: "The heading says how many sub-teams are behind their own plan. This line counts the tasks with no end date: they can't be forecast, so fix those first.",
         target: "[data-tour='summary']",
       },
       {
         heading: "Milestones",
-        body: "Each ARC deadline with its forecast. “No work linked” means nobody has attached tasks to it yet, so there is nothing to forecast from.",
+        body: "Days left to each deadline. Link tasks to a milestone and its forecast shows here too.",
         target: "[data-tour='milestones']",
       },
       {
-        heading: "Sub-team cards",
-        body: "Progress, open work, and how far each team is slipping against its own dates. Red text means a task is a week or more behind plan. Click any card for the detail.",
+        heading: "Sub-teams",
+        body: "Progress, open work, and how far each team is slipping against its own dates. Red means a task is a week or more behind plan. Click one for the detail.",
         target: "[data-tour='teams']",
       },
       {
@@ -47,7 +48,7 @@ const GUIDES: Record<string, Guide> = {
     ],
   },
   "/teams": {
-    title: "Sub-team breakdown",
+    title: "Sub-teams",
     steps: [
       {
         heading: "The table",
@@ -56,11 +57,11 @@ const GUIDES: Record<string, Guide> = {
       },
       {
         heading: "Blocked and behind",
-        body: "Blocked tasks are waiting on something, and the row names what. Behind-plan tasks are running past their own end dates.",
+        body: "On the left, what is stuck and why. On the right, tasks running past their own end dates, worst first.",
         target: "[data-tour='lists']",
       },
       {
-        heading: "Undated work",
+        heading: "No end date",
         body: "Give each of these a planned end date and it joins the forecast, and starts warning the teams downstream of it.",
         target: "[data-tour='undated']",
       },
@@ -76,17 +77,17 @@ const GUIDES: Record<string, Guide> = {
       },
       {
         heading: "Narrow the board",
-        body: "Filter to one sub-team or one person. The counter on the right says how much is hidden.",
+        body: "Filter to one sub-team or one person. If anything is hidden, the link on the right shows it.",
         target: "[data-tour='filters']",
       },
       {
         heading: "Add a task",
-        body: "The plus on any column. Fill in the dates especially — a task with no end date will not appear under Current and cannot be forecast. You can create a new workstream from there too.",
+        body: "Here, or the plus on any column. Set the dates: a task with no end date doesn't appear under Current and can't be forecast.",
         target: "[data-tour='add']",
       },
       {
         heading: "Move and flag",
-        body: "Drag a card between columns to change its status. Moving one to Blocked asks why, and optionally what it is waiting on; it goes back to In progress by itself once those are done or in review. The flag on a card raises it for attention: flagged cards turn red and are listed on the Sub-teams page. The bar down the left of each card is its sub-team’s colour.",
+        body: "Drag a card between columns to change its status. Moving one to Blocked asks why, and optionally what it is waiting on; it goes back to In progress by itself once those are done or in review. The flag on a card raises it for attention: flagged cards turn red and are listed on the Sub-teams page. Each card is in its sub-team’s colour.",
         target: "[data-tour='card']",
       },
     ],
@@ -101,7 +102,7 @@ const GUIDES: Record<string, Guide> = {
       },
       {
         heading: "Narrow it down",
-        body: "Filter to a single sub-team, hide completed work, or change the zoom to fit more weeks on screen.",
+        body: "Filter to a single sub-team, hide completed work, or change the zoom to fit more weeks on screen. Key explains the colours.",
         target: "[data-tour='filters']",
       },
       {
@@ -112,16 +113,16 @@ const GUIDES: Record<string, Guide> = {
     ],
   },
   "/impact": {
-    title: "Delay impact",
+    title: "Impact",
     steps: [
       {
         heading: "Pick a task and a delay",
-        body: "Choose any unfinished task, then set how many days late it runs. Nothing here is saved — it is a question, not a change.",
+        body: "Choose any unfinished task, then set how many days late it runs. Nothing here is saved.",
         target: "[data-tour='controls']",
       },
       {
-        heading: "Read the blast radius",
-        body: "Only tasks that depend on it move. A delay shorter than its spare time changes nothing at all: that spare time is the project’s buffer.",
+        heading: "Read the result",
+        body: "Only tasks that depend on it move. A delay shorter than its spare time changes nothing.",
         target: "[data-tour='result']",
       },
     ],
@@ -263,7 +264,7 @@ export function HelpButton() {
 
       <div
         ref={cardRef}
-        className="selectable absolute rounded-xl border border-line bg-elevated p-4 shadow-2xl shadow-black/40 transition-all duration-200"
+        className="selectable absolute rounded-xl border border-line-strong bg-elevated p-4 shadow-2xl shadow-black/40 transition-all duration-200"
         style={{
           width: CARD_W,
           top: placement?.top ?? 120,
@@ -272,10 +273,7 @@ export function HelpButton() {
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-medium tracking-wide text-accent uppercase">
-              {guide.title}
-            </p>
-            <h2 id="tour-heading" className="mt-0.5 text-sm font-semibold">
+            <h2 id="tour-heading" className="text-base font-bold">
               {current.heading}
             </h2>
           </div>
@@ -294,24 +292,8 @@ export function HelpButton() {
         <p className="mt-2 text-sm leading-relaxed text-ink-2 text-pretty">{current.body}</p>
 
         <div className="mt-4 flex items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            {guide.steps.map((s, i) => (
-              <button
-                key={s.heading}
-                type="button"
-                aria-label={`Step ${i + 1}: ${s.heading}`}
-                aria-current={i === step}
-                onClick={() => setStep(i)}
-                className={
-                  i === step
-                    ? "h-1.5 w-5 rounded-full bg-accent transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                    : "h-1.5 w-1.5 rounded-full bg-line-strong transition-all hover:bg-ink-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                }
-              />
-            ))}
-          </div>
-          <span className="text-[11px] text-ink-3 tabular-nums">
-            {step + 1}/{guide.steps.length}
+          <span className="text-sm text-ink-2 tabular-nums">
+            {step + 1} of {guide.steps.length}
           </span>
 
           <div className="ml-auto flex gap-1.5">
@@ -319,16 +301,16 @@ export function HelpButton() {
               type="button"
               onClick={() => setStep((s) => Math.max(s - 1, 0))}
               disabled={step === 0}
-              className="rounded-md px-3 py-1.5 text-xs text-ink-2 transition-colors hover:bg-panel hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className={BUTTON_PLAIN}
             >
               Back
             </button>
             <button
               type="button"
               onClick={() => (step === last ? close() : setStep((s) => s + 1))}
-              className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-accent-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className={BUTTON_PRIMARY}
             >
-              {step === last ? "Got It" : "Next"}
+              {step === last ? "Done" : "Next"}
             </button>
           </div>
         </div>
@@ -347,9 +329,12 @@ export function HelpButton() {
         }}
         aria-label={`How to use the ${guide.title} page`}
         title="How this page works"
-        className="grid h-7 w-7 shrink-0 place-items-center rounded-md border border-line text-sm font-medium text-ink-3 transition-colors hover:border-accent/50 hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        className={BUTTON_ICON}
       >
-        ?
+        <svg viewBox="0 0 16 16" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <circle cx="8" cy="8" r="6.25" />
+          <path d="M6.2 6.3a1.85 1.85 0 1 1 2.65 1.67c-.55.27-.85.6-.85 1.13v.15M8 11.5v.01" />
+        </svg>
       </button>
 
       {/*

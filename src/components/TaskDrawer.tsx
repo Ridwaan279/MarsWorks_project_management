@@ -23,7 +23,7 @@ import { behindPlanReason, expectedReason, spareTimeLabel, spareTimeReason } fro
 import { AssigneePicker } from "./AssigneePicker";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { AvatarStack, PRIORITY_COLOUR, PriorityPill, ProgressBar, StatusBadge, TeamDot } from "./ui";
+import { BUTTON_ICON, BUTTON_OUTLINE, BUTTON_PLAIN, BUTTON_PRIMARY, CrossIcon, FIELD, LABEL, PRIORITY_COLOUR, PriorityText, ProgressBar, StatusText, TeamDot, teamInk } from "./ui";
 import { NO_PENDING, rebaseDraft, refusal, type PendingChanges } from "./task-draft";
 
 interface DrawerProps {
@@ -57,9 +57,6 @@ interface DrawerProps {
   onDeleted?: (task: TaskView) => void;
 }
 
-const FIELD =
-  "w-full min-w-0 rounded-md border border-line bg-elevated px-2.5 py-1.5 text-sm text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent";
-const LABEL = "block text-xs font-medium text-ink-2";
 
 /** <input type="date"> speaks YYYY-MM-DD; the API and the model speak Date. */
 function toDateInput(value: Date | string | null): string {
@@ -80,22 +77,26 @@ function Disclosure({
   children: React.ReactNode;
 }) {
   return (
-    <details className="group rounded-lg border border-line bg-panel">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm text-ink-2 transition-colors hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+    <details className="border-t border-line">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded py-3.5 text-sm font-medium text-ink transition-colors hover:text-accent [&::-webkit-details-marker]:hidden focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
         <svg
           viewBox="0 0 16 16"
           aria-hidden
-          className="h-3.5 w-3.5 shrink-0 text-ink-3 transition-transform group-open:rotate-90"
-          fill="currentColor"
+          className="h-4 w-4 shrink-0 text-ink-2 transition-transform [details[open]>summary>&]:rotate-90"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
         >
-          <path d="M6 4l4 4-4 4V4Z" />
+          <path d="m6.5 4.5 3.5 3.5-3.5 3.5" />
         </svg>
         <span className="flex-1">{title}</span>
         {badge ? (
-          <span className="text-xs tabular-nums text-ink-3">{badge}</span>
+          <span className="font-normal tabular-nums text-ink-2">{badge}</span>
         ) : null}
       </summary>
-      <div className="space-y-3 border-t border-line px-3 py-3">{children}</div>
+      <div className="space-y-4 pb-5">{children}</div>
     </details>
   );
 }
@@ -177,9 +178,6 @@ export function TaskDrawer({
 
   const team = teams.find((t) => t.id === draft.teamId);
   const teamWorkstreams = workstreams.filter((w) => w.teamId === draft.teamId);
-  const assigned = draft.assigneeIds
-    .map((assigneeId) => members.find((m) => m.id === assigneeId))
-    .filter((m): m is MemberView => Boolean(m));
 
   const dirty =
     draft.title !== task.title ||
@@ -488,13 +486,17 @@ export function TaskDrawer({
         aria-label={`${task.key}: ${task.title}`}
         className="relative flex h-full w-full max-w-lg flex-col border-l border-line bg-canvas shadow-2xl focus:outline-none"
       >
-        <header className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
+        <header className="flex items-center justify-between gap-3 border-b border-line py-2.5 pr-3 pl-5">
           <div className="flex min-w-0 items-center gap-2.5">
-            {team ? <TeamDot colour={team.colour} /> : null}
-            <span className="font-mono text-xs text-ink-3" translate="no">
+            {team ? (
+              <span className="truncate text-sm font-bold" style={{ color: teamInk(team.colour) }}>
+                {team.name}
+              </span>
+            ) : null}
+            <span className="shrink-0 text-sm text-ink-2" translate="no">
               {task.key}
             </span>
-            <StatusBadge status={draft.status} label={STATUS_LABEL[draft.status]} />
+            <StatusText status={draft.status} label={STATUS_LABEL[draft.status]} />
           </div>
           <div className="flex shrink-0 items-center gap-1">
             {canEdit && onDeleted ? (
@@ -502,11 +504,11 @@ export function TaskDrawer({
                 ref={deleteButtonRef}
                 type="button"
                 onClick={() => setConfirmingDelete(true)}
-                className="inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-xs text-ink-3 transition-colors hover:bg-danger/10 hover:text-danger focus:outline-none focus-visible:text-danger focus-visible:ring-2 focus-visible:ring-danger"
+                className={`${BUTTON_PLAIN} hover:text-danger`}
               >
                 <svg
                   viewBox="0 0 16 16"
-                  className="h-3.5 w-3.5"
+                  className="h-4 w-4"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="1.5"
@@ -523,11 +525,9 @@ export function TaskDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="rounded p-1 text-ink-3 transition-colors hover:bg-elevated hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className={BUTTON_ICON}
             >
-              <svg viewBox="0 0 16 16" className="h-4 w-4" fill="currentColor" aria-hidden>
-                <path d="M4.3 3.3a1 1 0 0 1 1.4 0L8 5.6l2.3-2.3a1 1 0 1 1 1.4 1.4L9.4 7l2.3 2.3a1 1 0 0 1-1.4 1.4L8 8.4l-2.3 2.3a1 1 0 0 1-1.4-1.4L6.6 7 4.3 4.7a1 1 0 0 1 0-1.4Z" />
-              </svg>
+              <CrossIcon />
             </button>
           </div>
         </header>
@@ -535,52 +535,71 @@ export function TaskDrawer({
         <fieldset
           disabled={!canEdit}
           aria-label={canEdit ? "Edit task" : "Read-only task details"}
-          className="selectable overscroll-none-safe min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto border-0 px-5 py-5"
+          className="selectable overscroll-none-safe min-h-0 min-w-0 flex-1 space-y-6 overflow-y-auto border-0 px-5 py-5"
         >
-          {!canEdit ? <p className="text-xs text-ink-3">Read-only. Sign in to edit this task.</p> : null}
+          {/* The title reads as the panel's heading, and is still a field: it
+              shows its edges when pointed at. A text area, so a long one wraps
+              rather than running out of sight. */}
+          <div className="-mx-3 -mt-2">
+            <label className="sr-only" htmlFor="task-title">
+              Title
+            </label>
+            <AutoGrowTextarea
+              id="task-title"
+              rows={1}
+              value={draft.title}
+              onChange={(e) => setDraft({ ...draft, title: e.target.value.replace(/\n/g, " ") })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.preventDefault();
+              }}
+              className="type-wide block w-full resize-none rounded-md border border-transparent bg-transparent px-3 py-1.5 text-xl leading-snug font-bold tracking-tight text-ink transition-colors enabled:hover:border-line-strong focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none"
+            />
+          </div>
+
+          {!canEdit ? <p className="text-sm text-ink-2">Sign in to edit this task.</p> : null}
           {/* Opening a flagged task should answer "why is this flagged?"
               before anything else on the screen. */}
           {draft.flagged || task.status === "BLOCKED" ? (
-            <div className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2.5">
-              <p className="flex items-center gap-1.5 text-xs font-medium text-danger">
-                <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
-                  <path d="M3.75 2v12M3.75 3h7.7a.6.6 0 0 1 .47.97L10.4 6.2a.5.5 0 0 0 0 .6l1.52 2.23a.6.6 0 0 1-.47.97h-7.7" />
+            <div className="rounded-lg bg-danger/12 px-4 py-3.5">
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-danger">
+                <svg viewBox="0 0 16 16" className="h-4 w-4" fill="currentColor" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d="M4 14V2.75M4 3h8.25l-1.9 3.5 1.9 3.5H4" />
                 </svg>
                 {task.status === "BLOCKED" ? "Blocked" : "Flagged"}
                 {task.status === "BLOCKED" && blockedByName ? ` by ${blockedByName}` : ""}
               </p>
-              <p className="mt-1 text-sm text-ink-2 text-pretty">
+              <p className="mt-1 text-[15px] leading-snug text-ink text-pretty">
                 {draft.flagReason || "No reason was given."}
               </p>
               {task.status === "BLOCKED" && waitingOn.length > 0 ? (
-                <div className="mt-2.5 space-y-1.5">
-                  <p className="text-xs text-ink-2">Waiting on</p>
+                <div className="mt-3 space-y-1.5">
+                  <p className="text-sm text-ink-2">Waiting on</p>
                   <ul className="space-y-1">
                     {waitingOn.map((b) => (
-                      <li key={b.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      <li key={b.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                         <TaskRefLink id={b.id} taskKey={b.key} title={b.title} onOpen={onOpenTask} />
-                        {b.status ? <span className="text-ink-3">{STATUS_LABEL[b.status]}</span> : null}
-                        {b.priority ? <PriorityPill priority={b.priority} /> : null}
+                        {b.status ? <span className="text-ink-2">{STATUS_LABEL[b.status]}</span> : null}
+                        {b.priority ? <PriorityText priority={b.priority} /> : null}
                       </li>
                     ))}
                   </ul>
-                  <p className="text-[11px] text-ink-3 text-pretty">
-                    When {waitingOn.length === 1 ? "it is" : "these are all"} Done or In review, this task goes back to In
-                    progress by itself.
+                  <p className="text-sm text-ink-2 text-pretty">
+                    Goes back to In progress once {waitingOn.length === 1 ? "that is" : "all of those are"} Done or In
+                    review.
                   </p>
                 </div>
               ) : task.status === "BLOCKED" ? (
-                <p className="mt-2 text-[11px] text-ink-3 text-pretty">
-                  Nothing is recorded as blocking it, so it stays Blocked until someone moves it on.
+                <p className="mt-2 text-sm text-ink-2 text-pretty">
+                  Stays Blocked until someone moves it on.
                 </p>
               ) : null}
               {task.status === "BLOCKED" && onBlock ? (
                 <button
                   type="button"
                   onClick={onBlock}
-                  className="mt-2 rounded text-xs font-medium text-danger hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  className="mt-2 rounded text-sm font-medium text-ink underline decoration-ink-3 underline-offset-4 hover:decoration-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
-                  {waitingOn.length === 0 ? "+ Add what it is waiting on" : "+ Add another task it is waiting on"}
+                  {waitingOn.length === 0 ? "Add what it is waiting on" : "Add another task it is waiting on"}
                 </button>
               ) : null}
             </div>
@@ -588,43 +607,26 @@ export function TaskDrawer({
 
           {holdingUp.length > 0 ? (
             <div
-              className="rounded-lg border px-3 py-2.5"
-              style={{
-                borderColor: `color-mix(in srgb, ${PRIORITY_COLOUR[task.priority]} 55%, transparent)`,
-                backgroundColor: `color-mix(in srgb, ${PRIORITY_COLOUR[task.priority]} 9%, transparent)`,
-              }}
+              className="rounded-lg px-4 py-3.5"
+              style={{ backgroundColor: `color-mix(in srgb, ${PRIORITY_COLOUR[task.priority]} 12%, transparent)` }}
             >
-              <p className="text-xs font-medium" style={{ color: PRIORITY_COLOUR[task.priority] }}>
-                Blocking {holdingUp.length === 1 ? "another task" : `${holdingUp.length} tasks`} &middot;{" "}
-                {PRIORITY_LABEL[task.priority]} priority
+              <p className="text-sm font-semibold" style={{ color: PRIORITY_COLOUR[task.priority] }}>
+                Blocking {holdingUp.length === 1 ? "another task" : `${holdingUp.length} tasks`},{" "}
+                {PRIORITY_LABEL[task.priority].toLowerCase()} priority
               </p>
               <ul className="mt-1.5 space-y-1">
                 {holdingUp.map((b) => (
-                  <li key={b.id} className="flex items-center gap-2 text-xs">
+                  <li key={b.id} className="flex items-center gap-2 text-sm">
                     <TaskRefLink id={b.id} taskKey={b.key} title={b.title} onOpen={onOpenTask} />
-                    <span className="shrink-0 text-ink-3">{teams.find((t) => t.id === b.teamId)?.name}</span>
+                    <span className="shrink-0 text-ink-2">{teams.find((t) => t.id === b.teamId)?.name}</span>
                   </li>
                 ))}
               </ul>
-              <p className="mt-1.5 text-[11px] text-ink-3 text-pretty">
-                When this is Done or In review, {holdingUp.length === 1 ? "it goes" : "they go"} back to In progress
-                by itself, and the people on {holdingUp.length === 1 ? "it" : "them"} are told.
+              <p className="mt-1.5 text-sm text-ink-2 text-pretty">
+                When this is Done or In review, {holdingUp.length === 1 ? "it goes" : "they go"} back to In progress.
               </p>
             </div>
           ) : null}
-
-          <div className="space-y-1.5">
-            <label className={LABEL} htmlFor="task-title">
-              Title
-            </label>
-            <input
-              id="task-title"
-              value={draft.title}
-              onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-              autoComplete="off"
-              className={`${FIELD} text-base font-medium`}
-            />
-          </div>
 
           <div className="space-y-1.5">
             <label className={LABEL} htmlFor="task-description">
@@ -635,12 +637,12 @@ export function TaskDrawer({
               rows={3}
               value={draft.description ?? ""}
               onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-              placeholder="What needs doing, and what counts as finished?"
+              placeholder={canEdit ? "What needs doing, and what counts as finished?" : "No description."}
               className={`${FIELD} leading-relaxed`}
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-6">
             <div className="col-span-2 space-y-1.5">
               <label className={LABEL} htmlFor="task-status">
                 Status
@@ -724,7 +726,7 @@ export function TaskDrawer({
             <div className="flex items-center justify-between gap-2">
               <h3 className={LABEL}>Checklist</h3>
               {draft.subtasks.length > 0 ? (
-                <span className="text-xs tabular-nums text-ink-3">
+                <span className="text-sm tabular-nums text-ink-2">
                   {doneSubtasks} of {draft.subtasks.length} done
                 </span>
               ) : null}
@@ -736,15 +738,15 @@ export function TaskDrawer({
               />
             ) : null}
           {draft.subtasks.length > 0 ? (
-            <ul className="space-y-0.5">
+            <ul className="-mx-1.5">
               {draft.subtasks.map((st) => (
                 <li key={st.id} className="group/st flex items-start gap-2">
-                  <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 rounded px-1 py-1 text-xs hover:bg-elevated">
+                  <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 rounded-md px-1.5 py-1.5 text-sm leading-snug hover:bg-elevated">
                     <input
                       type="checkbox"
                       checked={st.done}
                       onChange={(e) => toggleSubtask(st.id, e.target.checked)}
-                      className="mt-px h-3.5 w-3.5 shrink-0 cursor-pointer accent-[var(--color-success)]"
+                      className="mt-px h-4 w-4 shrink-0 cursor-pointer accent-[var(--color-success)]"
                     />
                     <span className={st.done ? "text-ink-3 line-through" : ""}>
                       {st.title}
@@ -755,18 +757,16 @@ export function TaskDrawer({
                       type="button"
                       onClick={() => removeSubtask(st.id)}
                       aria-label={`Remove "${st.title}"`}
-                      className="mt-0.5 shrink-0 rounded p-1 text-ink-3 transition-opacity [@media(hover:hover)]:opacity-0 group-hover/st:opacity-100 hover:text-danger focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      className="shrink-0 rounded p-2 text-ink-2 transition-opacity [@media(hover:hover)]:opacity-0 group-hover/st:opacity-100 hover:text-danger focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
-                      <svg viewBox="0 0 16 16" className="h-3 w-3" fill="currentColor" aria-hidden>
-                        <path d="M4.3 3.3 8 7l3.7-3.7 1 1L9 8l3.7 3.7-1 1L8 9l-3.7 3.7-1-1L7 8 3.3 4.3Z" />
-                      </svg>
+                      <CrossIcon className="h-3.5 w-3.5" />
                     </button>
                   ) : null}
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="text-xs text-ink-3">No checklist items yet.</p>
+          ) : canEdit ? null : (
+            <p className="text-sm text-ink-2">No checklist.</p>
           )}
           {canEdit ? (
             <form onSubmit={addSubtask} className="flex gap-2">
@@ -776,12 +776,12 @@ export function TaskDrawer({
                 placeholder="Add a checklist item"
                 aria-label="New checklist item"
                 autoComplete="off"
-                className={`${FIELD} text-xs`}
+                className={FIELD}
               />
               <button
                 type="submit"
                 disabled={!subtaskTitle.trim()}
-                className="shrink-0 rounded-md border border-line px-3 py-1.5 text-xs text-ink-2 transition-colors hover:bg-elevated hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className={BUTTON_OUTLINE}
               >
                 Add
               </button>
@@ -796,13 +796,13 @@ export function TaskDrawer({
                 {draft.links.map((link) => (
                   <li
                     key={link.id}
-                    className="flex items-center gap-2 rounded-md bg-panel px-2.5 py-1.5"
+                    className="flex items-center gap-2 rounded-md bg-panel px-3 py-2"
                   >
                     <a
                       href={link.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-w-0 flex-1 truncate rounded text-xs text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      className="min-w-0 flex-1 truncate rounded text-sm text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
                       {link.label}
                     </a>
@@ -811,18 +811,16 @@ export function TaskDrawer({
                         type="button"
                         onClick={() => removeLink(link.id)}
                         aria-label={`Remove link ${link.label}`}
-                        className="rounded p-0.5 text-ink-3 transition-colors hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                        className="rounded p-1 text-ink-2 transition-colors hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                       >
-                        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
-                          <path d="M4.3 3.3a1 1 0 0 1 1.4 0L8 5.6l2.3-2.3a1 1 0 1 1 1.4 1.4L9.4 7l2.3 2.3a1 1 0 0 1-1.4 1.4L8 8.4l-2.3 2.3a1 1 0 0 1-1.4-1.4L6.6 7 4.3 4.7a1 1 0 0 1 0-1.4Z" />
-                        </svg>
+                        <CrossIcon className="h-3.5 w-3.5" />
                       </button>
                     ) : null}
                   </li>
                 ))}
               </ul>
             ) : canEdit ? null : (
-              <p className="text-xs text-ink-3">No links.</p>
+              <p className="text-sm text-ink-2">No links.</p>
             )}
 
             {/* The URL gets a row of its own: it is the long value, and sharing
@@ -841,7 +839,7 @@ export function TaskDrawer({
                   value={linkUrl}
                   onChange={(e) => setLinkUrl(e.target.value)}
                   placeholder="https://drive.google.com/…"
-                  className={`${FIELD} text-xs`}
+                  className={FIELD}
                 />
                 <div className="flex gap-2">
                   <label className="sr-only" htmlFor="link-label">
@@ -853,14 +851,14 @@ export function TaskDrawer({
                     onChange={(e) => setLinkLabel(e.target.value)}
                     autoComplete="off"
                     placeholder="Label (optional)"
-                    className={`${FIELD} text-xs`}
+                    className={FIELD}
                   />
                   <button
                     type="submit"
                     disabled={!linkUrl.trim()}
-                    className="shrink-0 rounded-md border border-line px-3 text-xs text-ink-2 transition-colors hover:bg-elevated hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className={BUTTON_OUTLINE}
                   >
-                    Add Link
+                    Add link
                   </button>
                 </div>
               </form>
@@ -967,7 +965,7 @@ export function TaskDrawer({
               }
             >
               <div className="space-y-1.5">
-                <p className="text-xs text-ink-2">Waiting on</p>
+                <p className={LABEL}>Waiting on</p>
                 {draft.blockedBy.length > 0 ? (
                   <ul className="space-y-1">
                     {draft.blockedBy.map((dep) => (
@@ -980,9 +978,7 @@ export function TaskDrawer({
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-xs text-ink-3">
-                    Nothing yet &mdash; this task can start whenever.
-                  </p>
+                  <p className="text-sm text-ink-2">Nothing, so it can start whenever.</p>
                 )}
                 {canEdit ? (
                   <form onSubmit={addDependency} className="flex gap-2">
@@ -990,19 +986,19 @@ export function TaskDrawer({
                       aria-label="Task this one waits on"
                       value={dependencyId}
                       onChange={(e) => setDependencyId(e.target.value)}
-                      className={`${FIELD} text-xs`}
+                      className={FIELD}
                     >
                       <option value="">Add a task this one waits on…</option>
                       {dependencyOptions.map((option) => (
                         <option key={option.id} value={option.id}>
-                          {option.key} — {option.title}
+                          {option.key}: {option.title}
                         </option>
                       ))}
                     </select>
                     <button
                       type="submit"
                       disabled={!dependencyId}
-                      className="shrink-0 rounded-md border border-line px-3 py-1.5 text-xs text-ink-2 transition-colors hover:bg-elevated hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      className={BUTTON_OUTLINE}
                     >
                       Add
                     </button>
@@ -1012,7 +1008,7 @@ export function TaskDrawer({
 
               {draft.blocks.length > 0 ? (
                 <div className="space-y-1.5">
-                  <p className="text-xs text-ink-2">Blocking</p>
+                  <p className={LABEL}>Blocking</p>
                   <ul className="space-y-1">
                     {draft.blocks.map((dep) => (
                       <DependencyRow
@@ -1041,7 +1037,7 @@ export function TaskDrawer({
             >
               {/* Each number with where it comes from: see schedule-words.ts,
                   and the rules at the top of lib/schedule.ts. */}
-              <dl className="space-y-3 text-xs">
+              <dl className="space-y-4 text-sm">
                 <ScheduleRow
                   label="Planned"
                   value={
@@ -1084,41 +1080,24 @@ export function TaskDrawer({
               </dl>
               <Link
                 href={`/impact?task=${task.id}`}
-                className="inline-block rounded text-xs text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="inline-block rounded text-sm text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
-                What happens if this slips? &rarr;
+                What happens if this slips?
               </Link>
             </Disclosure>
           ) : null}
 
-          {/* Both sections are offered on every task, empty or not: a checklist
-              you cannot start and a dependency you cannot record are the two
-              things people gave up on this tool for. */}
-
         </fieldset>
 
         <footer className="flex items-center justify-between gap-3 border-t border-line px-5 py-3">
-          <p aria-live="polite" className="min-w-0 flex-1 text-xs">
-            {error ? (
-              <span className="text-danger">{error}</span>
-            ) : assigned.length > 0 ? (
-              <span className="flex items-center gap-2 text-ink-3">
-                <AvatarStack names={assigned.map((m) => m.name)} />
-                <span className="truncate">
-                  {assigned.length === 1
-                    ? assigned[0].name
-                    : `${assigned[0].name} + ${assigned.length - 1} more`}
-                </span>
-              </span>
-            ) : (
-              <span className="text-ink-3">Nobody assigned</span>
-            )}
+          <p aria-live="polite" className="min-w-0 flex-1 text-sm text-danger">
+            {error}
           </p>
           <div className="flex shrink-0 gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md px-3 py-1.5 text-sm text-ink-2 transition-colors hover:bg-elevated hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className={BUTTON_PLAIN}
             >
               {canEdit ? "Cancel" : "Close"}
             </button>
@@ -1126,9 +1105,9 @@ export function TaskDrawer({
               type="button"
               onClick={save}
               disabled={!dirty || saving}
-              className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-canvas transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className={BUTTON_PRIMARY}
             >
-              {saving ? "Saving…" : "Save Changes"}
+              {saving ? "Saving…" : "Save changes"}
             </button> : null}
           </div>
         </footer>
@@ -1139,13 +1118,13 @@ export function TaskDrawer({
           title="Delete this task?"
           subtitle={
             <>
-              <span className="font-mono" translate="no">
+              <span className="tabular-nums" translate="no">
                 {task.key}
               </span>{" "}
-              &middot; {task.title}
+              {task.title}
             </>
           }
-          confirmLabel="Delete Task"
+          confirmLabel="Delete task"
           busyLabel="Deleting…"
           busy={deleting}
           error={deleteError}
@@ -1186,7 +1165,7 @@ function ScheduleRow({
   // reason under both.
   return (
     <div className="grid grid-cols-[1fr_auto] items-baseline gap-x-3">
-      <dt className="text-ink-2">{label}</dt>
+      <dt className="font-medium text-ink">{label}</dt>
       <dd
         className={
           tone === "danger"
@@ -1200,7 +1179,7 @@ function ScheduleRow({
       >
         {value}
       </dd>
-      <dd className="col-span-2 mt-0.5 text-[11px] leading-snug text-ink-3 text-pretty">{reason}</dd>
+      <dd className="col-span-2 mt-0.5 text-sm leading-snug text-ink-2 text-pretty">{reason}</dd>
     </div>
   );
 }
@@ -1219,7 +1198,7 @@ function TaskRefLink({
 }) {
   const content = (
     <>
-      <span className="shrink-0 font-mono text-ink-3" translate="no">{taskKey}</span>
+      <span className="shrink-0 tabular-nums text-ink-3" translate="no">{taskKey}</span>
       <span className="min-w-0 truncate text-ink">{title}</span>
     </>
   );
@@ -1247,9 +1226,9 @@ function DependencyRow({
 }) {
   const team = teams.find((t) => t.id === dep.teamId);
   return (
-    <li className="group/dep flex items-center gap-2 rounded-md bg-elevated px-2.5 py-1.5 text-xs">
+    <li className="group/dep flex items-center gap-2 rounded-md bg-panel px-3 py-2 text-sm">
       {team ? <TeamDot colour={team.colour} /> : null}
-      <span className="font-mono text-ink-3" translate="no">
+      <span className="tabular-nums text-ink-3" translate="no">
         {dep.key}
       </span>
       <span className="min-w-0 flex-1 truncate">{dep.title}</span>
@@ -1263,9 +1242,7 @@ function DependencyRow({
           aria-label={`Remove dependency on ${dep.key}`}
           className="-mr-1 shrink-0 rounded p-1 text-ink-3 transition-opacity [@media(hover:hover)]:opacity-0 group-hover/dep:opacity-100 hover:text-danger focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <svg viewBox="0 0 16 16" className="h-3 w-3" fill="currentColor" aria-hidden>
-            <path d="M4.3 3.3 8 7l3.7-3.7 1 1L9 8l3.7 3.7-1 1L8 9l-3.7 3.7-1-1L7 8 3.3 4.3Z" />
-          </svg>
+          <CrossIcon className="h-3.5 w-3.5" />
         </button>
       ) : null}
     </li>

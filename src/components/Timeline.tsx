@@ -24,7 +24,7 @@ import type {
   WorkstreamView,
 } from "@/lib/project";
 import { BEHIND_PLAN_MIN_DAYS, behindPlanDays, type ScheduledTask } from "@/lib/schedule";
-import { NameChips, TeamDot } from "./ui";
+import { Names, TOOLBAR_CONTROL } from "./ui";
 import { SearchBox } from "./SearchBox";
 import { taskMatcher } from "@/lib/search";
 import { spareTimeLabel } from "./schedule-words";
@@ -61,16 +61,16 @@ const RANGES = {
 } as const;
 type RangeKey = keyof typeof RANGES;
 
-const ROW_HEIGHT = 32;
-const GROUP_HEIGHT = 26;
+const ROW_HEIGHT = 34;
+const GROUP_HEIGHT = 28;
 const TEAM_HEIGHT = 36;
 /** The header's three bands: university periods, weeks, milestones. */
-const TERM_ROW = 20;
-const WEEK_ROW = 30;
-const MILESTONE_ROW = 20;
+const TERM_ROW = 24;
+const WEEK_ROW = 34;
+const MILESTONE_ROW = 22;
 const HEADER_HEIGHT = TERM_ROW + WEEK_ROW + MILESTONE_ROW;
-/** Roughly how wide a character of a bar's 11px label is, to tell if it fits. */
-const CHAR_WIDTH = 6;
+/** Roughly how wide a character of a bar's 12px label is, to tell if it fits. */
+const CHAR_WIDTH = 6.4;
 
 /**
  * Each kind of week's colour. As in the team's own rover timeline, holidays
@@ -100,8 +100,10 @@ const periodTint = (kind: PeriodKind | null, strength: number) => {
   const colour = kind ? PERIOD_COLOUR[kind] : null;
   return colour ? `color-mix(in srgb, ${colour} ${strength}%, transparent)` : undefined;
 };
+/** How much of the recent past is in view when the chart opens. */
+const LEAD_DAYS = 7;
 /** Longest a bar's label may run before it truncates. */
-const LABEL_MAX = 260;
+const LABEL_MAX = 340;
 /**
  * Width of the frozen task-name column.
  *
@@ -109,8 +111,8 @@ const LABEL_MAX = 260;
  * timeline. The narrow value trades full task names (they truncate) for a
  * chart wide enough to read, which is the reason to open this page at all.
  */
-const RAIL_WIDE = 320;
-const RAIL_NARROW = 124;
+const RAIL_WIDE = 360;
+const RAIL_NARROW = 144;
 
 /**
  * True on phone-width viewports.
@@ -244,8 +246,10 @@ export function Timeline({
     let chartStart = addDays(startOfDay(earliest), -3);
     const floor = startOfDay(SEASON_START);
     if (chartStart < floor) chartStart = floor;
-    // At least enough days to reach the right-hand edge of the screen.
-    const toFill = Math.ceil(Math.max(0, viewportWidth - RAIL) / dayWidth);
+    // At least enough days to reach the right-hand edge of the screen from
+    // where the chart opens, a week before today.
+    const opensAt = Math.max(0, daysBetween(chartStart, today) - LEAD_DAYS);
+    const toFill = opensAt + Math.ceil(Math.max(0, viewportWidth - RAIL) / dayWidth);
     return {
       start: chartStart,
       totalDays: Math.max(daysBetween(chartStart, startOfDay(latest)) + 7, 14, toFill),
@@ -364,7 +368,7 @@ export function Timeline({
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart || scrolledRef.current) return;
-    const lead = 7 * dayWidth;
+    const lead = LEAD_DAYS * dayWidth;
     chart.scrollLeft = Math.max(0, todayOffset - lead);
     scrolledRef.current = true;
   }, [todayOffset, dayWidth]);
@@ -392,8 +396,7 @@ export function Timeline({
     <div ref={rootRef} className="flex h-[calc(100dvh-3.5rem)] flex-col">
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 sm:px-6">
         <SearchBox value={query} onChange={setQuery} className="w-full sm:w-56" />
-        <div data-tour="filters" className="flex items-center gap-2 text-xs text-ink-2">
-          <label htmlFor="timeline-team-filter">Sub-team</label>
+        <div data-tour="filters">
           <TeamFilter
             id="timeline-team-filter"
             teams={teams}
@@ -402,12 +405,12 @@ export function Timeline({
           />
         </div>
 
-        <label data-tour="range" className="flex items-center gap-2 text-xs text-ink-2">
-          Range
           <select
+            data-tour="range"
+            aria-label="Range"
             value={range}
             onChange={(e) => setRange(e.target.value as RangeKey)}
-            className="rounded-md border border-line bg-panel px-2 py-1.5 text-xs text-ink focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className={TOOLBAR_CONTROL}
           >
             {(Object.keys(RANGES) as RangeKey[]).map((key) => (
               <option key={key} value={key}>
@@ -415,12 +418,11 @@ export function Timeline({
               </option>
             ))}
           </select>
-        </label>
 
         <div
           role="group"
           aria-label="Zoom"
-          className="flex items-center gap-0.5 rounded-md border border-line p-0.5"
+          className="flex h-9 items-center rounded-md bg-panel p-[3px]"
         >
           {(Object.keys(ZOOM) as Zoom[]).map((level) => (
             <button
@@ -429,10 +431,10 @@ export function Timeline({
               onClick={() => setZoom(level)}
               aria-pressed={zoom === level}
               className={clsx(
-                "rounded px-2.5 py-1.5 text-xs capitalize transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                "h-full rounded px-3 text-sm font-medium capitalize transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                 zoom === level
-                  ? "bg-elevated text-ink"
-                  : "text-ink-3 hover:text-ink-2",
+                  ? "bg-line text-ink"
+                  : "text-ink-2 hover:text-ink",
               )}
             >
               {level}
@@ -440,7 +442,7 @@ export function Timeline({
           ))}
         </div>
 
-        <label className="flex items-center gap-2 text-xs text-ink-2">
+        <label className="flex h-9 cursor-pointer items-center gap-2 text-sm text-ink-2 hover:text-ink">
           <input
             type="checkbox"
             checked={hideDone}
@@ -450,71 +452,51 @@ export function Timeline({
           Hide completed
         </label>
 
-        <span className="text-xs text-ink-3 tabular-nums" data-testid="timeline-count" aria-live="polite">
+        <span className="ml-auto text-sm text-ink-2 tabular-nums" data-testid="timeline-count" aria-live="polite">
           {matchesSearch
             ? visible.length === 0
               ? "No matches"
               : visible.length === 1
                 ? "1 match"
                 : `${visible.length} matches`
-            : `${visible.length} shown`}
+            : `${visible.length} tasks`}
         </span>
 
-        <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-3">
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-4 rounded-[3px] ring-1 ring-accent ring-inset" aria-hidden /> no spare time
-          </span>
-          {viewerId ? (
-            <span className="flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className="h-2.5 w-4 rounded-[3px] bg-elevated"
-                style={{ boxShadow: BAR_GLOW }}
-              />{" "}
-              your tasks
-            </span>
-          ) : null}
-          <span className="flex items-center gap-1.5">
-            <span
-              aria-hidden
-              className="h-2.5 w-4 rounded-[3px]"
-              style={{ backgroundColor: "color-mix(in srgb, var(--color-danger) 30%, var(--color-bg))" }}
-            />{" "}
-            {BEHIND_PLAN_MIN_DAYS}+ days behind plan
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden className="h-2.5 w-4 rounded-[3px] border border-dashed border-ink-3" /> planned dates
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden className="h-2.5 w-4 rounded-[3px]" style={{ backgroundImage: BLOCKED_FILL }} /> blocked
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden className="h-2.5 w-4 rounded-[3px]" style={{ backgroundColor: periodTint("holiday", 35) }} /> holidays
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span aria-hidden className="h-2.5 w-4 rounded-[3px]" style={{ backgroundColor: periodTint("exams", 35) }} /> exams
-          </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-3.5 w-0.5 bg-today" aria-hidden /> today
-          </span>
-          <span className="flex items-center gap-1.5">
-            {/* Dashed, matching the line on the chart: colour alone is a weak
-                signal for a 1px rule, and it has to survive colour-blindness. */}
-            <span
-              aria-hidden
-              className="h-3.5 w-0.5 bg-[length:2px_5px] bg-repeat-y"
-              style={{
-                backgroundImage:
-                  "linear-gradient(var(--color-milestone) 60%, transparent 60%)",
+        {/* What the colours mean, behind a button: nine swatches across the top
+            of the page was more key than chart. */}
+        <details className="relative">
+          <summary className={`flex cursor-pointer list-none items-center ${TOOLBAR_CONTROL} [&::-webkit-details-marker]:hidden`}>
+            Key
+          </summary>
+          <dl className="absolute top-full right-0 z-40 mt-1.5 w-72 space-y-2.5 rounded-xl border border-line-strong bg-panel p-4 text-sm shadow-xl shadow-black/30 max-sm:right-auto max-sm:left-0">
+            {viewerId ? <KeyItem swatch={{ boxShadow: BAR_GLOW, backgroundColor: "var(--color-line)" }}>Your tasks</KeyItem> : null}
+            <KeyItem swatch={{ backgroundColor: "color-mix(in srgb, var(--color-danger) 40%, var(--color-bg))" }}>
+              {BEHIND_PLAN_MIN_DAYS} or more days behind plan
+            </KeyItem>
+            <KeyItem swatch={{ backgroundImage: BLOCKED_FILL }}>Blocked</KeyItem>
+            <KeyItem swatch={{ boxShadow: "inset 0 0 0 1.5px var(--color-accent)" }}>
+              No spare time: if it runs late, so does what follows
+            </KeyItem>
+            <KeyItem swatch={{ border: "1.5px dashed var(--color-text-muted)" }}>Where it was planned to be</KeyItem>
+            <KeyItem swatch={{ backgroundColor: periodTint("holiday", 40) }}>University holidays</KeyItem>
+            <KeyItem swatch={{ backgroundColor: periodTint("exams", 40) }}>Exams</KeyItem>
+            <KeyItem swatch={{ backgroundColor: "var(--color-today)", width: 2, marginInline: 11 }}>Today</KeyItem>
+            <KeyItem
+              swatch={{
+                width: 2,
+                marginInline: 11,
+                backgroundImage: "linear-gradient(var(--color-milestone) 60%, transparent 60%)",
+                backgroundSize: "2px 5px",
               }}
-            />{" "}
-            milestone
-          </span>
-        </div>
+            >
+              Milestone
+            </KeyItem>
+          </dl>
+        </details>
       </div>
 
       {grouped.length === 0 ? (
-        <p className="px-6 py-10 text-sm text-ink-3">
+        <p className="px-6 py-8 text-sm text-ink-2">
           No tasks match these filters.
         </p>
       ) : (
@@ -538,11 +520,11 @@ export function Timeline({
               style={{ height: HEADER_HEIGHT }}
             >
               <div
-                className="sticky left-0 z-10 flex shrink-0 items-end justify-between gap-2 border-r border-line bg-canvas px-3 pb-2 text-xs font-semibold text-ink-2"
+                className="sticky left-0 z-10 flex shrink-0 items-end justify-between gap-2 border-r border-line bg-canvas px-3 pb-2 text-sm font-medium text-ink-2"
                 style={{ width: RAIL }}
               >
-                <span>Sub-team / task</span>
-                {narrow ? null : <span className="w-28 text-right">Who</span>}
+                <span>Task</span>
+                {narrow ? null : <span className="w-28 text-right">Assigned to</span>}
               </div>
               <div className="relative shrink-0" style={{ width: chartWidth }}>
                 {/* University periods. Each name sticks just past the frozen
@@ -561,7 +543,7 @@ export function Timeline({
                     }}
                   >
                     <span
-                      className="sticky inline-block px-2 text-[11px] leading-5 font-semibold whitespace-nowrap text-ink"
+                      className="sticky inline-block px-2 text-[12px] leading-6 font-semibold whitespace-nowrap text-ink"
                       style={{ left: RAIL }}
                     >
                       {band.name}
@@ -573,7 +555,7 @@ export function Timeline({
                 {weeks.map((week, i) => (
                   <div
                     key={`week-${week.offset}`}
-                    title={`${week.long || "Week"} — week of ${format(week.monday, "d MMM yyyy")}`}
+                    title={`${week.long || "Week"}, week of ${format(week.monday, "d MMM yyyy")}`}
                     className={clsx(
                       "absolute overflow-hidden border-t border-l border-line/70",
                       zoom === "compact" ? "px-1" : "px-1.5",
@@ -587,17 +569,17 @@ export function Timeline({
                         (i % 2 ? "color-mix(in srgb, var(--color-text) 3%, transparent)" : undefined),
                     }}
                   >
-                    <span className="block truncate pt-0.5 text-[10px] leading-[13px] font-semibold text-ink-2">
+                    <span className="block truncate pt-0.5 text-[11px] leading-[15px] font-semibold text-ink">
                       {(zoom === "compact" ? week.short : week.label) || "\u00a0"}
                     </span>
-                    <span className="block truncate text-[9px] leading-3 text-ink-3 tabular-nums">
+                    <span className="block truncate text-[11px] leading-[13px] text-ink-2 tabular-nums">
                       {format(week.monday, zoom === "compact" ? "d/M" : "d MMM")}
                     </span>
                   </div>
                 ))}
                 <span
                   style={{ left: todayOffset, top: TERM_ROW + WEEK_ROW + 3 }}
-                  className="absolute z-10 -translate-x-1/2 rounded-full bg-today px-1.5 text-[9px] leading-[14px] font-semibold text-canvas"
+                  className="absolute z-10 -translate-x-1/2 rounded-[3px] bg-today px-1.5 text-[11px] leading-4 font-semibold text-canvas"
                 >
                   Today
                 </span>
@@ -606,7 +588,7 @@ export function Timeline({
                 {milestonesInView.map(({ milestone, offset, room }) => (
                   <span
                     key={milestone.id}
-                    title={`${milestone.name} — ${format(new Date(milestone.targetDate), "d MMM yyyy")}`}
+                    title={`${milestone.name}, ${format(new Date(milestone.targetDate), "d MMM yyyy")}`}
                     style={{
                       left: offset * dayWidth - 5,
                       top: TERM_ROW + WEEK_ROW + 2,
@@ -614,7 +596,7 @@ export function Timeline({
                       backgroundColor:
                         "color-mix(in srgb, var(--color-milestone) 16%, var(--color-bg))",
                     }}
-                    className="absolute flex items-center gap-1 truncate rounded px-1 text-[9px] leading-4 text-milestone"
+                    className="absolute flex items-center gap-1 truncate rounded px-1 text-[11px] leading-[17px] text-milestone"
                   >
                     <span aria-hidden className="h-1.5 w-1.5 shrink-0 rotate-45 bg-milestone" />
                     <span className="truncate">{milestone.name}</span>
@@ -693,9 +675,8 @@ export function Timeline({
                     accent={team.colour}
                     rail={
                       <span className="flex h-full w-full items-center gap-2 px-3">
-                        <TeamDot colour={team.colour} />
-                        <span className="truncate text-xs font-semibold text-ink">{team.name}</span>
-                        <span className="ml-auto rounded-full bg-canvas/60 px-1.5 text-[10px] leading-4 text-ink-3 tabular-nums">
+                        <span className="truncate text-sm font-bold text-ink">{team.name}</span>
+                        <span className="ml-auto text-xs text-ink-2 tabular-nums">
                           {count}
                         </span>
                       </span>
@@ -705,7 +686,7 @@ export function Timeline({
                       <span
                         aria-hidden
                         title={`${team.name}: ${format(span.from, "d MMM")} – ${format(span.to, "d MMM")}`}
-                        className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full"
+                        className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-[2px]"
                         style={{
                           left: daysBetween(start, span.from) * dayWidth,
                           width: Math.max(daysBetween(span.from, span.to), 1) * dayWidth,
@@ -726,12 +707,7 @@ export function Timeline({
                           accent={group.colour}
                         >
                           <span className="flex w-full min-w-0 items-center gap-2 pl-3">
-                            <span
-                              aria-hidden
-                              className="h-2.5 w-0.5 shrink-0 rounded-full"
-                              style={{ backgroundColor: group.colour }}
-                            />
-                            <span className="truncate text-[11px] font-medium text-ink-2">
+                            <span className="truncate text-xs font-medium text-ink-2">
                               {group.label}
                             </span>
                           </span>
@@ -768,7 +744,7 @@ export function Timeline({
                               }
                             : null;
                         const whoText = who.length > 0 ? who.join(", ") : (task.ownerLabel ?? "");
-                        const text = `${blocked ? "Blocked · " : ""}${task.title}${lateBy > 0 ? ` · ${lateBy} days behind` : ""}`;
+                        const text = `${blocked ? "Blocked: " : ""}${task.title}${lateBy > 0 ? `, ${lateBy} days behind` : ""}`;
                         // Written inside the bar, as the team's sheet does, when it
                         // fits; otherwise beside it -- after the bar, unless that
                         // runs off the edge and there is more room before. Work
@@ -799,33 +775,32 @@ export function Timeline({
                             rail={
                               <Link
                                 href={`/board?task=${task.id}`}
-                                className="flex h-full w-full items-center gap-2 pl-3 text-xs transition-colors hover:bg-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+                                className="flex h-full w-full items-center gap-2 pl-3 text-[13px] transition-colors hover:bg-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
                               >
-                                <span className="shrink-0 font-mono text-[10px] text-ink-3" translate="no">
+                                <span className="w-[3.25rem] shrink-0 whitespace-nowrap text-[11px] tabular-nums text-ink-3" translate="no">
                                   {task.key}
                                 </span>
+                                {/* A phone's rail has room for the key and a name;
+                                    the title is written along the bar. */}
                                 <span
                                   className={clsx(
-                                    "min-w-0 flex-1 truncate",
+                                    narrow && people.length > 0 ? "sr-only" : "min-w-0 flex-1 truncate",
                                     done ? "text-ink-3 line-through" : "text-ink-2",
                                   )}
                                 >
                                   {task.title}
                                 </span>
                                 {people.length > 0 ? (
-                                  <NameChips
+                                  <Names
                                     people={people}
                                     max={narrow ? 1 : 2}
-                                    // A phone's rail has room for one name and
-                                    // a little of the title, not a count too.
                                     countRest={!narrow}
-                                    size="sm"
-                                    className={clsx("shrink-0 flex-nowrap justify-end", narrow ? "mr-2 max-w-16" : "mr-3 w-28")}
+                                    className={clsx("truncate text-xs font-medium", narrow ? "mr-2 flex-1" : "mr-3 w-28 shrink-0 text-right")}
                                   />
                                 ) : narrow ? null : (
                                   <span
                                     title={whoText || undefined}
-                                    className="mr-3 w-28 shrink-0 truncate text-right text-[11px] text-ink-3"
+                                    className="mr-3 w-28 shrink-0 truncate text-right text-xs text-ink-3"
                                   >
                                     {whoText}
                                   </span>
@@ -907,7 +882,7 @@ export function Timeline({
                                     <span
                                       aria-hidden
                                       className={clsx(
-                                        "relative truncate text-[11px] font-medium whitespace-nowrap",
+                                        "relative truncate text-[12px] font-medium whitespace-nowrap",
                                         done ? "text-ink-3 line-through" : "text-ink",
                                       )}
                                     >
@@ -924,7 +899,7 @@ export function Timeline({
                                   <span
                                     aria-hidden
                                     className={clsx(
-                                      "pointer-events-none absolute top-1/2 -translate-y-1/2 truncate text-[11px] whitespace-nowrap",
+                                      "pointer-events-none absolute top-1/2 -translate-y-1/2 truncate text-[12px] whitespace-nowrap",
                                       done ? "text-ink-3 line-through" : "text-ink-2",
                                     )}
                                     style={
@@ -933,10 +908,10 @@ export function Timeline({
                                         : { right: chartWidth - barLeft + 6, maxWidth: Math.min(LABEL_MAX, barLeft - 12) }
                                     }
                                   >
-                                    {blocked ? "Blocked · " : ""}
+                                    {blocked ? "Blocked: " : ""}
                                     {task.title}
                                     {lateBy > 0 ? (
-                                      <span className="text-danger">{` · ${lateBy} days behind`}</span>
+                                      <span className="text-danger">{`, ${lateBy} days behind`}</span>
                                     ) : null}
                                   </span>
                                 )}
@@ -953,6 +928,15 @@ export function Timeline({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function KeyItem({ swatch, children }: { swatch: React.CSSProperties; children: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-3">
+      <dt aria-hidden className="mt-0.5 h-4 w-6 shrink-0 rounded-[3px]" style={swatch} />
+      <dd className="text-ink text-pretty">{children}</dd>
     </div>
   );
 }
@@ -1017,9 +1001,11 @@ function Row({
       <div
         className={clsx(
           "relative shrink-0",
+          // Nothing in a row may widen the chart: not a long label, nor a
+          // team's span that runs on past the range shown.
+          "overflow-hidden",
           tone === "team" && "bg-elevated/60",
-          // Labels stay inside their row rather than widening the chart.
-          tone === "task" && "overflow-hidden transition-colors group-hover/row:bg-elevated/50",
+          tone === "task" && "transition-colors group-hover/row:bg-elevated/50",
         )}
         style={{ width: chartWidth, ...tint }}
       >

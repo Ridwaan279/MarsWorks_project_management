@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { BUTTON_PRIMARY } from "@/components/ui";
 
 /**
  * Replaces Next's generic production error page. The overwhelmingly common
@@ -24,7 +25,7 @@ export default function Error({
 
   return (
     <div className="mx-auto max-w-xl px-6 py-20">
-      <h1 className="text-lg font-semibold">Mission Control could not load</h1>
+      <h1 className="text-2xl font-bold tracking-tight">Mission Control could not load</h1>
       <p className="mt-2 text-sm text-ink-2">
         The page failed on the server. This is nearly always the database: either
         it is unreachable, or its tables have not been created yet.
@@ -46,12 +47,12 @@ export default function Error({
         <button
           type="button"
           onClick={reset}
-          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-canvas transition-opacity hover:opacity-90"
+          className={BUTTON_PRIMARY}
         >
           Try again
         </button>
         {error.digest ? (
-          <span className="font-mono text-xs text-ink-3">
+          <span className="text-xs tabular-nums text-ink-3">
             digest {error.digest}
           </span>
         ) : null}

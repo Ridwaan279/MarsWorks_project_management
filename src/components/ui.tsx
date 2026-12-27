@@ -2,23 +2,59 @@ import clsx from "clsx";
 import type { HealthLevel, TaskPriority, TaskStatus } from "@/lib/domain";
 import type { NamedPerson } from "@/lib/names";
 
+/*
+ * The site's form and button styles, once. Four buttons: the one thing a
+ * screen is for (orange), a destructive or blocking act (red), an ordinary
+ * act (outlined), and a way out (plain).
+ */
+const FOCUS = "focus:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+const BUTTON = `inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md text-sm whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${FOCUS}`;
+export const BUTTON_PRIMARY = `${BUTTON} h-9 bg-accent px-3.5 font-semibold text-on-accent hover:bg-accent-hover`;
+export const BUTTON_DANGER = `${BUTTON} h-9 bg-danger px-3.5 font-semibold text-canvas hover:brightness-110`;
+export const BUTTON_OUTLINE = `${BUTTON} h-9 border border-line-strong px-3 font-medium text-ink hover:bg-elevated`;
+export const BUTTON_PLAIN = `${BUTTON} h-9 px-3 font-medium text-ink-2 hover:bg-elevated hover:text-ink`;
+export const BUTTON_ICON = `grid h-9 w-9 shrink-0 place-items-center rounded-md text-ink-2 transition-colors hover:bg-elevated hover:text-ink ${FOCUS}`;
+/** A control in a page's toolbar: the same height as the buttons beside it. */
+export const TOOLBAR_CONTROL = `h-9 rounded-md border border-line bg-panel px-3 text-sm text-ink transition-colors hover:border-line-strong ${FOCUS}`;
+export const FIELD = `w-full min-w-0 rounded-md border border-line-strong bg-panel px-3 py-2 text-sm text-ink placeholder:text-ink-3 transition-colors hover:border-ink-3 focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none disabled:border-line disabled:text-ink-2 disabled:hover:border-line`;
+/** Sits in a dialog: its heading, and the task it is about underneath. */
+export const DIALOG_TITLE = "text-xl leading-tight font-bold tracking-tight text-ink";
+export const DIALOG_PANEL = "relative w-full rounded-xl border border-line-strong bg-canvas shadow-2xl shadow-black/40";
+/** Two or three choices side by side, one of them picked. */
+export const SEGMENTS = "flex items-center rounded-md bg-panel p-[3px]";
+export function segment(on: boolean): string {
+  return clsx("h-full rounded px-3 text-sm font-medium transition-colors", FOCUS, on ? "bg-line text-ink" : "text-ink-2 hover:text-ink");
+}
+export const LABEL = "block text-sm font-medium text-ink";
+
+/**
+ * A sub-team's colour as text. The colours were picked for bars and blocks;
+ * as letters the paler ones (The Big 3's yellow) vanish on white, so each is
+ * mixed with the text colour, more so in the light theme.
+ */
+export function teamInk(colour: string): string {
+  return `color-mix(in oklab, ${colour} var(--team-ink), var(--color-text))`;
+}
+
+/** A sub-team's colour as a small swatch, where its name is written beside. */
 export function TeamDot({ colour, className }: { colour: string; className?: string }) {
   return (
     <span
       aria-hidden
-      className={clsx("inline-block h-2 w-2 shrink-0 rounded-full", className)}
+      className={clsx("inline-block h-3 w-3 shrink-0 rounded-[3px]", className)}
       style={{ backgroundColor: colour }}
     />
   );
 }
 
 const HEALTH_STYLES: Record<HealthLevel, string> = {
-  ON_TRACK: "bg-success/15 text-success ring-success/25",
-  AT_RISK: "bg-warning/15 text-warning ring-warning/25",
-  BEHIND: "bg-danger/15 text-danger ring-danger/25",
+  ON_TRACK: "text-success",
+  AT_RISK: "text-warning",
+  BEHIND: "text-danger",
 };
 
-export function HealthPill({
+/** How something is going, in words and in its colour. */
+export function HealthLabel({
   level,
   label,
   className,
@@ -30,7 +66,7 @@ export function HealthPill({
   return (
     <span
       className={clsx(
-        "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset",
+        "text-sm font-medium whitespace-nowrap",
         HEALTH_STYLES[level],
         className,
       )}
@@ -53,60 +89,39 @@ export const PRIORITY_COLOUR: Record<TaskPriority, string> = {
   CRITICAL: "var(--color-danger)",
 };
 
-const PRIORITY_STYLES: Record<TaskPriority, string> = {
-  LOW: "text-ink-3",
-  MEDIUM: "text-info",
-  HIGH: "text-warning",
-  CRITICAL: "text-danger",
-};
-
 const PRIORITY_WORD: Record<TaskPriority, string> = { LOW: "Low", MEDIUM: "Medium", HIGH: "High", CRITICAL: "Critical" };
 
 /** A priority in its colour, e.g. on a blocker. */
-export function PriorityPill({ priority, prefix, className }: { priority: TaskPriority; prefix?: string; className?: string }) {
+export function PriorityText({ priority, prefix, className }: { priority: TaskPriority; prefix?: string; className?: string }) {
   return (
     <span
-      className={clsx("inline-flex items-center rounded px-1.5 py-px text-[11px] font-medium whitespace-nowrap", className)}
-      style={{
-        color: PRIORITY_COLOUR[priority],
-        backgroundColor: `color-mix(in srgb, ${PRIORITY_COLOUR[priority]} 16%, transparent)`,
-      }}
+      className={clsx("text-sm font-semibold whitespace-nowrap", className)}
+      style={{ color: PRIORITY_COLOUR[priority] }}
     >
-      {prefix ? `${prefix} · ` : ""}
+      {prefix ? `${prefix}, ` : ""}
       {PRIORITY_WORD[priority]}
     </span>
   );
 }
 
-export function PriorityFlag({ priority }: { priority: TaskPriority }) {
+/** A small cross, for closing a panel or taking something off a list. */
+export function CrossIcon({ className = "h-4 w-4" }: { className?: string }) {
   return (
-    <span
-      title={`${priority.charAt(0)}${priority.slice(1).toLowerCase()} priority`}
-      className={clsx("inline-flex items-center", PRIORITY_STYLES[priority])}
-    >
-      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
-        <path d="M3 2a1 1 0 0 1 1-1h8.2a.8.8 0 0 1 .64 1.28L11 5l1.84 2.72A.8.8 0 0 1 12.2 9H5v5a1 1 0 1 1-2 0V2Z" />
-      </svg>
-      <span className="sr-only">{priority} priority</span>
-    </span>
+    <svg viewBox="0 0 16 16" className={className} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden>
+      <path d="m4 4 8 8M12 4l-8 8" />
+    </svg>
   );
 }
 
-const STATUS_STYLES: Record<TaskStatus, string> = {
-  BACKLOG: "bg-elevated text-ink-2",
-  TODO: "bg-elevated text-ink",
-  IN_PROGRESS: "bg-accent/15 text-accent",
-  BLOCKED: "bg-danger/15 text-danger",
-  IN_REVIEW: "bg-accent/15 text-accent",
-  DONE: "bg-success/15 text-success",
-};
-
-export function StatusBadge({ status, label }: { status: TaskStatus; label: string }) {
+/** A status as plain text; only the two that mean something is over or stuck
+ *  are coloured. */
+export function StatusText({ status, label, className }: { status: TaskStatus; label: string; className?: string }) {
   return (
     <span
       className={clsx(
-        "inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium",
-        STATUS_STYLES[status],
+        "text-sm whitespace-nowrap",
+        status === "BLOCKED" ? "font-medium text-danger" : status === "DONE" ? "text-success" : "text-ink-2",
+        className,
       )}
     >
       {label}
@@ -134,8 +149,8 @@ export function Avatar({
     <span
       title={name}
       className={clsx(
-        "inline-grid shrink-0 place-items-center rounded-full bg-elevated font-medium text-ink-2 ring-1 ring-line",
-        size === "sm" ? "h-5 w-5 text-[9px]" : "h-8 w-8 text-xs",
+        "inline-grid shrink-0 place-items-center rounded-full bg-line font-semibold text-ink",
+        size === "sm" ? "h-6 w-6 text-[11px]" : "h-8 w-8 text-xs",
         className,
       )}
     >
@@ -146,50 +161,18 @@ export function Avatar({
 }
 
 /**
- * Several people as overlapping avatars, the rest counted: "+2". Each avatar
- * names its person on hover; the group names everyone.
+ * The people on a task by first name, readable at a glance where initials in
+ * a circle were not. The viewer's own name is in orange. Past `max`, the rest
+ * are counted: "+2", or with `countRest` off, only named in the tooltip.
  */
-export function AvatarStack({
-  names,
-  max = 3,
-  className,
-}: {
-  names: string[];
-  max?: number;
-  className?: string;
-}) {
-  if (names.length === 0) return null;
-  const shown = names.length > max ? names.slice(0, max - 1) : names;
-  const more = names.length - shown.length;
-  return (
-    <span title={names.join(", ")} className={clsx("flex shrink-0 items-center -space-x-1.5", className)}>
-      {shown.map((name, i) => (
-        <Avatar key={`${name}-${i}`} name={name} className="ring-2 ring-panel" />
-      ))}
-      {more > 0 ? (
-        <span className="inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-elevated px-1 text-[9px] font-medium text-ink-3 ring-2 ring-panel">
-          +{more}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-/**
- * The people on a task as labels with their first names, readable at a glance
- * where initials in a circle were not. Past `max`, the rest are counted: "+2",
- * or with `countRest` off, only named in the tooltip.
- */
-export function NameChips({
+export function Names({
   people,
   max = 3,
-  size = "md",
   countRest = true,
   className,
 }: {
   people: NamedPerson[];
   max?: number;
-  size?: "sm" | "md";
   countRest?: boolean;
   className?: string;
 }) {
@@ -197,33 +180,22 @@ export function NameChips({
   const limit = countRest ? Math.max(1, max - 1) : max;
   const shown = people.length > max ? people.slice(0, limit) : people;
   const rest = people.slice(shown.length);
-  const everyone = !countRest && rest.length > 0 ? people.map((p) => p.name).join(", ") : undefined;
-  const chip = clsx(
-    "inline-flex max-w-full items-center truncate rounded-full font-medium ring-1",
-    size === "sm" ? "px-1.5 py-px text-[10px]" : "px-2 py-0.5 text-xs",
-  );
   return (
-    <span title={everyone} className={clsx("flex min-w-0 flex-wrap items-center gap-1", className)}>
+    <span title={people.map((p) => (p.you ? `${p.name} (you)` : p.name)).join(", ")} className={clsx("min-w-0 text-ink", className)}>
       {shown.map((person, i) => (
-        <span
-          key={`${person.name}-${i}`}
-          title={everyone ? undefined : person.you ? `${person.name} (you)` : person.name}
-          className={clsx(
-            chip,
-            person.you ? "bg-accent/20 text-ink ring-accent/70" : "bg-elevated text-ink ring-line",
-          )}
-        >
-          <span aria-hidden className="truncate">{person.short}</span>
+        <span key={`${person.name}-${i}`}>
+          <span aria-hidden className={person.you ? "text-accent" : undefined}>
+            {person.short}
+          </span>
           <span className="sr-only">{person.you ? `${person.name} (you)` : person.name}</span>
+          {i < shown.length - 1 ? ", " : null}
         </span>
       ))}
-      {rest.length > 0 && countRest ? (
-        <span title={rest.map((p) => p.name).join(", ")} className={clsx(chip, "bg-elevated text-ink-2 ring-line")}>
-          <span aria-hidden>+{rest.length}</span>
-          <span className="sr-only">and {rest.map((p) => p.name).join(", ")}</span>
-        </span>
-      ) : rest.length > 0 ? (
-        <span className="sr-only">and {rest.map((p) => p.name).join(", ")}</span>
+      {rest.length > 0 ? (
+        <>
+          {countRest ? <span aria-hidden className="text-ink-2"> +{rest.length}</span> : null}
+          <span className="sr-only">, {rest.map((p) => p.name).join(", ")}</span>
+        </>
       ) : null}
     </span>
   );
@@ -241,14 +213,14 @@ export function ProgressBar({
   const clamped = Math.min(100, Math.max(0, value));
   return (
     <div
-      className={clsx("h-1.5 w-full overflow-hidden rounded-full bg-ink/10", className)}
+      className={clsx("h-1.5 w-full overflow-hidden rounded-[2px] bg-ink/12", className)}
       role="progressbar"
       aria-valuenow={clamped}
       aria-valuemin={0}
       aria-valuemax={100}
     >
       <div
-        className="h-full rounded-full transition-[width]"
+        className="h-full transition-[width]"
         style={{ width: `${clamped}%`, backgroundColor: colour ?? "var(--color-accent)" }}
       />
     </div>
@@ -263,32 +235,43 @@ export function formatDays(days: number): string {
   return days > 0 ? `${magnitude} ${unit} late` : `${magnitude} ${unit} spare`;
 }
 
-export function Card({
-  children,
-  className,
-  ...rest
-}: {
-  children: React.ReactNode;
-  className?: string;
-} & React.HTMLAttributes<HTMLElement>) {
+/** A list with nothing in it: said in a line, not in a box. */
+export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
-    <section
-      {...rest}
-      className={clsx(
-        "rounded-xl border border-line bg-panel p-4 sm:p-5",
-        className,
-      )}
-    >
-      {children}
-    </section>
+    <p className="py-3 text-sm text-ink-2 text-pretty">
+      {title}
+      {hint ? ` ${hint}` : null}
+    </p>
   );
 }
 
-export function EmptyState({ title, hint }: { title: string; hint?: string }) {
+/** A page's title, the line under it, and anything to its right. */
+export function PageHeader({
+  title,
+  aside,
+  children,
+}: {
+  title: React.ReactNode;
+  aside?: React.ReactNode;
+  children?: React.ReactNode;
+}) {
   return (
-    <div className="rounded-xl border border-dashed border-line px-6 py-10 text-center">
-      <p className="text-sm font-medium text-ink-2">{title}</p>
-      {hint ? <p className="mt-1 text-xs text-ink-3">{hint}</p> : null}
-    </div>
+    <header className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
+      <div className="max-w-3xl space-y-2">
+        <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight text-balance sm:text-[2.25rem]">{title}</h1>
+        {children}
+      </div>
+      {aside}
+    </header>
+  );
+}
+
+/** A section's heading, with a count when there is one worth giving. */
+export function SectionHeading({ children, count, className }: { children: React.ReactNode; count?: number; className?: string }) {
+  return (
+    <h2 className={clsx("text-lg leading-snug font-bold tracking-tight", className)}>
+      {children}
+      {count !== undefined ? <span className="ml-2 font-medium tabular-nums text-ink-3">{count}</span> : null}
+    </h2>
   );
 }

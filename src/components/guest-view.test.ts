@@ -63,7 +63,7 @@ describe("read-only guest views", () => {
     const guest = drawer(false);
     const member = drawer(true);
     for (const control of [
-      "Add a checklist item", "Remove &quot;Check fit&quot;", "Add Link", "Remove link Drawing",
+      "Add a checklist item", "Remove &quot;Check fit&quot;", "Add link", "Remove link Drawing",
       "Add a task this one waits on", "Remove dependency on SW-1", "Add someone from another sub-team",
     ]) {
       expect(guest).not.toContain(control);
@@ -74,13 +74,13 @@ describe("read-only guest views", () => {
   });
 
   it("shows guests a flag only on flagged cards", () => {
-    const card = (flagged: boolean, canEdit?: boolean) => renderToStaticMarkup(
-      createElement(TaskCardBody, { task: { ...task, flagged }, team: teams[0], assignees: [], scheduled: undefined, canEdit }),
+    // Without a handler to flag with, as guests have none.
+    const card = (flagged: boolean) => renderToStaticMarkup(
+      createElement(TaskCardBody, { task: { ...task, flagged }, team: teams[0], assignees: [], scheduled: undefined }),
     );
-    expect(card(false, false)).not.toContain('<span class="text-ink-3"><svg');
-    expect(card(true, false)).toContain('<span class="text-danger"><svg');
-    // The drag overlay, which members see, still mirrors the card.
-    expect(card(false)).toContain('<span class="text-ink-3"><svg');
+    expect(card(false)).not.toContain("<svg");
+    expect(card(true)).toContain("<svg");
+    expect(card(true)).not.toContain("<button");
   });
 
   it("preserves member editing controls", () => {

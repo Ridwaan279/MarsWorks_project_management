@@ -23,7 +23,8 @@ It is deliberately **not** a Jira clone. It does four things:
   one sub-team, with milestone markers and the critical path highlighted. The
   range selector covers Current (a month back, three months on), Upcoming, and
   Everything, which spans the whole plan including work already finished.
-- **Overview** — one page that answers "is each sub-team on track?".
+- **Overview** — one page that answers "is each sub-team on track?", with your
+  own tasks and the days left to each milestone beside it.
 - **Impact** — "if this task slips ten days, which other sub-teams and
   milestones move?"
 
@@ -106,8 +107,15 @@ Dark is the default; the toggle in the header stores a choice in
 colours live in the database as well as the stylesheet;
 `scripts/brand-team-colours.sql` brings an already-seeded database in line.
 
-Type is Outfit for the interface and JetBrains Mono for task keys and figures.
+Type is Archivo throughout, set wide (its width axis) for headings. Nothing is
+smaller than 13px except the timeline's axis. Shared button, field and dialog
+styles are in `src/components/ui.tsx`; use those rather than new ones. Words in
+orange use `text-accent`, which is darker in the light theme than the orange
+used for fills, so it stays readable.
+
 The logo lives at `public/marsworks-logo.png` and supplies the favicon.
+`public/mars.svg` is the same Mars and monogram as a vector, for the sign-in
+page.
 
 ## Architecture
 

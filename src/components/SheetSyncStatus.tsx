@@ -29,7 +29,7 @@ export async function SheetSyncStatus() {
   const now = new Date();
   if (!lastOk?.finishedAt) {
     return (
-      <p className="text-xs text-warning">
+      <p className="max-w-sm text-warning">
         Google Sheets sync is configured but has never run. Open the sheet and choose
         MarsWorks &rsaquo; Set up sync.
       </p>
@@ -42,16 +42,13 @@ export async function SheetSyncStatus() {
 
   if (failing || staleMinutes > 20) {
     return (
-      <p className="text-xs text-warning" title="The sheet syncs every 5 minutes when it is working.">
+      <p className="max-w-sm text-warning" title="The sheet syncs every 5 minutes when it is working.">
         Google Sheets {failing ? "sync is failing" : "has not synced"}; last good sync {ago}. In the
         sheet, try MarsWorks &rsaquo; Sync now.
       </p>
     );
   }
   return (
-    <p className="flex items-center gap-1.5 text-xs text-ink-3">
-      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-success" />
-      Synced with Google Sheets {ago}
-    </p>
+    <p>Google Sheet synced {ago}</p>
   );
 }

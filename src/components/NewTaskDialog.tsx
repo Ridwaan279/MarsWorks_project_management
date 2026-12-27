@@ -9,15 +9,21 @@ import {
   type TaskPriority,
   type TaskStatus,
 } from "@/lib/domain";
-import type {
-  MemberView,
-  MilestoneView,
-  TeamView,
-  WorkstreamView,
-} from "@/lib/project";
+import type { MemberView, MilestoneView, TeamView, WorkstreamView } from "@/lib/project";
 import { projectDateString } from "@/lib/clock";
 import { AssigneePicker } from "./AssigneePicker";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
+import {
+  BUTTON_ICON,
+  BUTTON_OUTLINE,
+  BUTTON_PLAIN,
+  BUTTON_PRIMARY,
+  CrossIcon,
+  DIALOG_PANEL,
+  DIALOG_TITLE,
+  FIELD,
+  LABEL,
+} from "./ui";
 
 interface Props {
   status: TaskStatus;
@@ -37,10 +43,6 @@ interface Props {
     plannedEnd: string | null;
   }) => void;
 }
-
-const FIELD =
-  "w-full min-w-0 rounded-md border border-line bg-elevated px-2.5 py-1.5 text-sm text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent";
-const LABEL = "block text-xs font-medium text-ink-2";
 
 /**
  * Today's date in the team's timezone. toISOString() would give the UTC date,
@@ -218,59 +220,70 @@ export function NewTaskDialog({
         role="dialog"
         aria-modal="true"
         aria-label="New task"
-        className="selectable overscroll-none-safe relative max-h-[90vh] w-full max-w-2xl space-y-4 overflow-y-auto rounded-xl border border-line bg-canvas p-5 shadow-2xl"
+        className={`flex max-h-[calc(100dvh-2rem)] max-w-2xl flex-col ${DIALOG_PANEL}`}
       >
-        <header>
-          <h2 className="text-sm font-semibold">New Task</h2>
-          <p className="mt-0.5 text-xs text-ink-3">
-            Fill in what you know now. Dates matter most — an undated task cannot
-            be forecast and will not show on the board&apos;s Current view.
-          </p>
+        <header className="flex items-center justify-between border-b border-line py-3 pr-3 pl-5">
+          <h2 className={DIALOG_TITLE}>New task</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className={BUTTON_ICON}>
+            <CrossIcon />
+          </button>
         </header>
 
-        <div className="space-y-1.5">
-          <label className={LABEL} htmlFor="new-title">
-            Title
-          </label>
-          <input
-            id="new-title"
-            autoFocus
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            autoComplete="off"
-            placeholder="e.g. Machine the suspension uprights"
-            className={FIELD}
-            required
-          />
-        </div>
+        <div className="selectable overscroll-none-safe min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
+          <div className="space-y-1.5">
+            <label className={LABEL} htmlFor="new-title">
+              Title
+            </label>
+            <input
+              id="new-title"
+              autoFocus
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              autoComplete="off"
+              placeholder="e.g. Machine the suspension uprights"
+              className={FIELD}
+              required
+            />
+          </div>
 
-        <div className="space-y-1.5">
-          <label className={LABEL} htmlFor="new-description">
-            Description
-          </label>
-          <AutoGrowTextarea
-            id="new-description"
-            rows={3}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="What counts as done?"
-            className={`${FIELD} leading-relaxed`}
-          />
-        </div>
+          <div className="space-y-1.5">
+            <label className={LABEL} htmlFor="new-description">
+              Description
+            </label>
+            <AutoGrowTextarea
+              id="new-description"
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="What counts as done?"
+              className={`${FIELD} leading-relaxed`}
+            />
+          </div>
 
-        {/* The three fields the rest of the tool depends on. Dates are what
-            make a task visible to the forecast at all, and the sub-team is
-            what the board, the timeline and every health number group by.
-            Boxed and accented so they do not read as just three more
-            selects among ten. */}
-        <section className="space-y-3 rounded-lg border border-accent/35 bg-accent-tint/40 p-3">
-          <p className="flex items-center gap-2 text-xs font-medium text-accent">
-            Key details
-            <span className="font-normal text-ink-3">
-              dates and sub-team drive the board, timeline and forecast
-            </span>
-          </p>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3">
+            <div className="col-span-2 space-y-1.5 sm:col-span-1">
+              <label className={LABEL} htmlFor="new-team">
+                Sub-team
+              </label>
+              <select
+                id="new-team"
+                value={teamId}
+                onChange={(e) => {
+                  // People already picked stay picked; anyone not in the new
+                  // sub-team shows as such and can be taken off.
+                  setTeamId(e.target.value);
+                  setWorkstreamId("");
+                }}
+                className={FIELD}
+              >
+                {teams.map((team) => (
+                  <option key={team.id} value={team.id}>
+                    {team.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="space-y-1.5">
               <label className={LABEL} htmlFor="new-start">
                 Planned start
@@ -297,349 +310,337 @@ export function NewTaskDialog({
                 className={FIELD}
               />
             </div>
+          </div>
+          {plannedEnd ? null : (
+            <p className="-mt-4 text-sm text-ink-2">
+              With no end date, it only shows on the board under All tasks.
+            </p>
+          )}
+
+          <AssigneePicker
+            id="new-assignees"
+            members={members}
+            teams={teams}
+            teamId={teamId}
+            value={assigneeIds}
+            onChange={setAssigneeIds}
+          />
+
+          <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3">
+            <div className="space-y-1.5">
+              <label className={LABEL} htmlFor="new-status">
+                Status
+              </label>
+              <select
+                id="new-status"
+                value={taskStatus}
+                onChange={(e) => setTaskStatus(e.target.value as TaskStatus)}
+                className={FIELD}
+              >
+                {/* Blocking asks why and what on, so it happens on the board. */}
+                {TASK_STATUSES.filter((s) => s !== "BLOCKED").map((s) => (
+                  <option key={s} value={s}>
+                    {STATUS_LABEL[s]}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <div className="space-y-1.5">
-              <label className={LABEL} htmlFor="new-team">
-                Sub-team
+              <label className={LABEL} htmlFor="new-priority">
+                Priority
               </label>
               <select
-                id="new-team"
-                value={teamId}
-                onChange={(e) => {
-                  // People already picked stay picked; anyone not in the new
-                  // sub-team shows as such and can be taken off.
-                  setTeamId(e.target.value);
-                  setWorkstreamId("");
-                }}
+                id="new-priority"
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as TaskPriority)}
                 className={FIELD}
               >
-                {teams.map((team) => (
-                  <option key={team.id} value={team.id}>
-                    {team.name}
+                {TASK_PRIORITIES.map((p) => (
+                  <option key={p} value={p}>
+                    {PRIORITY_LABEL[p]}
                   </option>
                 ))}
               </select>
             </div>
-          </div>
-        </section>
 
-        <AssigneePicker
-          id="new-assignees"
-          members={members}
-          teams={teams}
-          teamId={teamId}
-          value={assigneeIds}
-          onChange={setAssigneeIds}
-        />
-
-        <div className="grid gap-3 sm:grid-cols-2">
-
-          <div className="space-y-1.5">
-            <label className={LABEL} htmlFor="new-status">
-              Status
-            </label>
-            <select
-              id="new-status"
-              value={taskStatus}
-              onChange={(e) => setTaskStatus(e.target.value as TaskStatus)}
-              className={FIELD}
-            >
-              {/* Blocking asks why and what on, so it happens on the board. */}
-              {TASK_STATUSES.filter((s) => s !== "BLOCKED").map((s) => (
-                <option key={s} value={s}>
-                  {STATUS_LABEL[s]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className={LABEL} htmlFor="new-priority">
-              Priority
-            </label>
-            <select
-              id="new-priority"
-              value={priority}
-              onChange={(e) => setPriority(e.target.value as TaskPriority)}
-              className={FIELD}
-            >
-              {TASK_PRIORITIES.map((p) => (
-                <option key={p} value={p}>
-                  {PRIORITY_LABEL[p]}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <label className={LABEL} htmlFor="new-workstream">
-                Workstream
-              </label>
-              <button
-                type="button"
-                onClick={() => setAddingWorkstream((v) => !v)}
-                className="rounded text-[11px] text-accent transition-opacity hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                {addingWorkstream ? "Cancel" : "New workstream"}
-              </button>
-            </div>
-            {addingWorkstream ? (
-              <div className="space-y-2 rounded-md border border-line bg-panel p-2">
-                <div className="flex gap-2">
-                  <input
-                    value={newWorkstreamCode}
-                    onChange={(e) => setNewWorkstreamCode(e.target.value)}
-                    autoComplete="off"
-                    placeholder="1.0"
-                    aria-label="Workstream code, optional"
-                    className={`${FIELD} w-16 shrink-0 text-xs`}
-                  />
-                  <input
-                    value={newWorkstreamName}
-                    onChange={(e) => setNewWorkstreamName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        void createWorkstream();
-                      }
-                    }}
-                    autoComplete="off"
-                    placeholder="Pivot Wheel Project"
-                    aria-label="Workstream name"
-                    className={`${FIELD} text-xs`}
-                  />
-                </div>
+            <div className="col-span-2 space-y-1.5 sm:col-span-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <label className={LABEL} htmlFor="new-workstream">
+                  Workstream
+                </label>
                 <button
                   type="button"
-                  onClick={createWorkstream}
-                  disabled={!newWorkstreamName.trim() || creatingWorkstream}
-                  className="w-full rounded-md border border-line px-2 py-1 text-xs text-ink-2 transition-colors hover:bg-elevated hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  onClick={() => setAddingWorkstream((v) => !v)}
+                  className="rounded text-sm text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
-                  {creatingWorkstream ? "Adding…" : `Add to ${teams.find((t) => t.id === teamId)?.name ?? "team"}`}
+                  {addingWorkstream ? "Cancel" : "Add new"}
                 </button>
               </div>
-            ) : (
-              <select
-                id="new-workstream"
-                value={workstreamId}
-                onChange={(e) => setWorkstreamId(e.target.value)}
-                className={FIELD}
-              >
-                <option value="">Ungrouped</option>
-                {teamWorkstreams.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.code ? `${w.code} ${w.name}` : w.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-
-          <div className="space-y-1.5">
-            <label className={LABEL} htmlFor="new-milestone">
-              Milestone
-            </label>
-            <select
-              id="new-milestone"
-              value={milestoneId}
-              onChange={(e) => setMilestoneId(e.target.value)}
-              className={FIELD}
-            >
-              <option value="">None</option>
-              {milestones.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1.5 sm:col-span-2">
-            <label className={LABEL} htmlFor="new-owner">
-              Other owners
-            </label>
-            <input
-              id="new-owner"
-              value={ownerLabel}
-              onChange={(e) => setOwnerLabel(e.target.value)}
-              autoComplete="off"
-              placeholder="A group rather than named people, e.g. Executive Team"
-              className={FIELD}
-            />
-          </div>
-        </div>
-
-        {/* Most tasks arrive with their steps already in someone's head.
-            Capturing them here saves reopening the task to type them in. */}
-        <div className="space-y-2">
-          <h3 className={LABEL}>Checklist</h3>
-          {subtasks.length > 0 ? (
-            <ul className="space-y-1">
-              {subtasks.map((title, i) => (
-                <li
-                  key={`${title}-${i}`}
-                  className="flex items-center gap-2 rounded-md bg-panel px-2.5 py-1.5 text-xs"
-                >
-                  <span
-                    aria-hidden
-                    className="h-3.5 w-3.5 shrink-0 rounded-sm ring-1 ring-line"
-                  />
-                  <span className="min-w-0 flex-1 truncate">{title}</span>
+              {addingWorkstream ? (
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <input
+                      value={newWorkstreamCode}
+                      onChange={(e) => setNewWorkstreamCode(e.target.value)}
+                      autoComplete="off"
+                      placeholder="1.0"
+                      aria-label="Workstream code, optional"
+                      className={`${FIELD} max-w-16 shrink-0`}
+                    />
+                    <input
+                      value={newWorkstreamName}
+                      onChange={(e) => setNewWorkstreamName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void createWorkstream();
+                        }
+                      }}
+                      autoComplete="off"
+                      placeholder="Pivot Wheel Project"
+                      aria-label="Workstream name"
+                      className={FIELD}
+                    />
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setSubtasks((c) => c.filter((_, j) => j !== i))}
-                    aria-label={`Remove "${title}"`}
-                    className="rounded p-0.5 text-ink-3 transition-colors hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    onClick={createWorkstream}
+                    disabled={!newWorkstreamName.trim() || creatingWorkstream}
+                    className={BUTTON_OUTLINE}
                   >
-                    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
-                      <path d="M4.3 3.3a1 1 0 0 1 1.4 0L8 5.6l2.3-2.3a1 1 0 1 1 1.4 1.4L9.4 7l2.3 2.3a1 1 0 0 1-1.4 1.4L8 8.4l-2.3 2.3a1 1 0 0 1-1.4-1.4L6.6 7 4.3 4.7a1 1 0 0 1 0-1.4Z" />
-                    </svg>
+                    {creatingWorkstream
+                      ? "Adding…"
+                      : `Add to ${teams.find((t) => t.id === teamId)?.name ?? "team"}`}
                   </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <div className="flex gap-2">
-            <label className="sr-only" htmlFor="new-subtask">
-              Checklist item
-            </label>
-            <input
-              id="new-subtask"
-              value={subtaskTitle}
-              onChange={(e) => setSubtaskTitle(e.target.value)}
-              onKeyDown={(e) => {
-                // Enter would otherwise submit the whole form, creating the
-                // task while the author is still listing its steps.
-                if (e.key === "Enter") {
-                  e.preventDefault();
+                </div>
+              ) : (
+                <select
+                  id="new-workstream"
+                  value={workstreamId}
+                  onChange={(e) => setWorkstreamId(e.target.value)}
+                  className={FIELD}
+                >
+                  <option value="">Ungrouped</option>
+                  {teamWorkstreams.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.code ? `${w.code} ${w.name}` : w.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          </div>
+
+          {/* Most tasks arrive with their steps already in someone's head.
+            Capturing them here saves reopening the task to type them in. */}
+          <div className="space-y-2">
+            <h3 className={LABEL}>Checklist</h3>
+            {subtasks.length > 0 ? (
+              <ul className="space-y-1">
+                {subtasks.map((title, i) => (
+                  <li
+                    key={`${title}-${i}`}
+                    className="flex items-center gap-2 rounded-md bg-panel px-3 py-2 text-sm"
+                  >
+                    <span className="min-w-0 flex-1 truncate">{title}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSubtasks((c) => c.filter((_, j) => j !== i))}
+                      aria-label={`Remove "${title}"`}
+                      className="rounded p-1 text-ink-2 transition-colors hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    >
+                      <CrossIcon className="h-3.5 w-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <div className="flex gap-2">
+              <label className="sr-only" htmlFor="new-subtask">
+                Checklist item
+              </label>
+              <input
+                id="new-subtask"
+                value={subtaskTitle}
+                onChange={(e) => setSubtaskTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  // Enter would otherwise submit the whole form, creating the
+                  // task while the author is still listing its steps.
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    const title = subtaskTitle.trim();
+                    if (!title) return;
+                    setSubtasks((c) => [...c, title]);
+                    setSubtaskTitle("");
+                  }
+                }}
+                placeholder="Add a step, then press Enter"
+                autoComplete="off"
+                className={FIELD}
+              />
+              <button
+                type="button"
+                onClick={() => {
                   const title = subtaskTitle.trim();
                   if (!title) return;
                   setSubtasks((c) => [...c, title]);
                   setSubtaskTitle("");
-                }
-              }}
-              placeholder="Add a step, then press Enter"
-              autoComplete="off"
-              className={`${FIELD} text-xs`}
-            />
-            <button
-              type="button"
-              onClick={() => {
-                const title = subtaskTitle.trim();
-                if (!title) return;
-                setSubtasks((c) => [...c, title]);
-                setSubtaskTitle("");
-              }}
-              disabled={!subtaskTitle.trim()}
-              className="shrink-0 rounded-md border border-line px-3 text-xs text-ink-2 transition-colors hover:bg-elevated hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              Add
-            </button>
+                }}
+                disabled={!subtaskTitle.trim()}
+                className={BUTTON_OUTLINE}
+              >
+                Add
+              </button>
+            </div>
           </div>
-        </div>
 
-        <div className="space-y-2">
-          <h3 className={LABEL}>Links</h3>
-          {links.length > 0 ? (
-            <ul className="space-y-1">
-              {links.map((link, i) => (
-                <li
-                  key={`${link.url}-${i}`}
-                  className="flex items-center gap-2 rounded-md bg-panel px-2.5 py-1.5 text-xs"
-                >
-                  <span className="min-w-0 flex-1 truncate text-accent">
-                    {link.label || link.url}
-                  </span>
+          <details className="border-t border-line">
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded pt-4 text-sm font-medium text-ink hover:text-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent [&::-webkit-details-marker]:hidden">
+              <svg
+                viewBox="0 0 16 16"
+                aria-hidden
+                className="h-4 w-4 shrink-0 text-ink-2 transition-transform [details[open]>summary>&]:rotate-90"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="m6.5 4.5 3.5 3.5-3.5 3.5" />
+              </svg>
+              Links, milestone and notes
+            </summary>
+            <div className="space-y-6 pt-5">
+              <div className="grid gap-x-3 gap-y-6 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label className={LABEL} htmlFor="new-milestone">
+                    Milestone
+                  </label>
+                  <select
+                    id="new-milestone"
+                    value={milestoneId}
+                    onChange={(e) => setMilestoneId(e.target.value)}
+                    className={FIELD}
+                  >
+                    <option value="">None</option>
+                    {milestones.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className={LABEL} htmlFor="new-owner">
+                    Other owners
+                  </label>
+                  <input
+                    id="new-owner"
+                    value={ownerLabel}
+                    onChange={(e) => setOwnerLabel(e.target.value)}
+                    autoComplete="off"
+                    placeholder="A group rather than named people, e.g. Executive Team"
+                    className={FIELD}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <h3 className={LABEL}>Links</h3>
+                {links.length > 0 ? (
+                  <ul className="space-y-1">
+                    {links.map((link, i) => (
+                      <li
+                        key={`${link.url}-${i}`}
+                        className="flex items-center gap-2 rounded-md bg-panel px-3 py-2 text-sm"
+                      >
+                        <span className="min-w-0 flex-1 truncate text-accent">
+                          {link.label || link.url}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setLinks((c) => c.filter((_, j) => j !== i))}
+                          aria-label={`Remove ${link.label || link.url}`}
+                          className="rounded p-1 text-ink-2 transition-colors hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                        >
+                          <CrossIcon className="h-3.5 w-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+                <label className="sr-only" htmlFor="new-link-url">
+                  Link address
+                </label>
+                <input
+                  id="new-link-url"
+                  type="url"
+                  inputMode="url"
+                  spellCheck={false}
+                  autoComplete="off"
+                  value={linkUrl}
+                  onChange={(e) => setLinkUrl(e.target.value)}
+                  onKeyDown={(e) => {
+                    // Enter inside the link field adds a link; it must not submit
+                    // the whole form.
+                    if (e.key === "Enter") addLink(e);
+                  }}
+                  placeholder="https://drive.google.com/…"
+                  className={FIELD}
+                />
+                <div className="flex gap-2">
+                  <label className="sr-only" htmlFor="new-link-label">
+                    Link label
+                  </label>
+                  <input
+                    id="new-link-label"
+                    value={linkLabel}
+                    onChange={(e) => setLinkLabel(e.target.value)}
+                    autoComplete="off"
+                    placeholder="Label (optional)"
+                    className={FIELD}
+                  />
                   <button
                     type="button"
-                    onClick={() => setLinks((c) => c.filter((_, j) => j !== i))}
-                    aria-label={`Remove ${link.label || link.url}`}
-                    className="rounded p-0.5 text-ink-3 transition-colors hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    onClick={addLink}
+                    disabled={!linkUrl.trim()}
+                    className={BUTTON_OUTLINE}
                   >
-                    <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
-                      <path d="M4.3 3.3a1 1 0 0 1 1.4 0L8 5.6l2.3-2.3a1 1 0 1 1 1.4 1.4L9.4 7l2.3 2.3a1 1 0 0 1-1.4 1.4L8 8.4l-2.3 2.3a1 1 0 0 1-1.4-1.4L6.6 7 4.3 4.7a1 1 0 0 1 0-1.4Z" />
-                    </svg>
+                    Add link
                   </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          <label className="sr-only" htmlFor="new-link-url">
-            Link address
-          </label>
-          <input
-            id="new-link-url"
-            type="url"
-            inputMode="url"
-            spellCheck={false}
-            autoComplete="off"
-            value={linkUrl}
-            onChange={(e) => setLinkUrl(e.target.value)}
-            onKeyDown={(e) => {
-              // Enter inside the link field adds a link; it must not submit
-              // the whole form.
-              if (e.key === "Enter") addLink(e);
-            }}
-            placeholder="https://drive.google.com/…"
-            className={`${FIELD} text-xs`}
-          />
-          <div className="flex gap-2">
-            <label className="sr-only" htmlFor="new-link-label">
-              Link label
-            </label>
-            <input
-              id="new-link-label"
-              value={linkLabel}
-              onChange={(e) => setLinkLabel(e.target.value)}
-              autoComplete="off"
-              placeholder="Label (optional)"
-              className={`${FIELD} text-xs`}
-            />
-            <button
-              type="button"
-              onClick={addLink}
-              disabled={!linkUrl.trim()}
-              className="shrink-0 rounded-md border border-line px-3 text-xs text-ink-2 transition-colors hover:bg-elevated hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              Add Link
-            </button>
-          </div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className={LABEL} htmlFor="new-notes">
+                  Notes
+                </label>
+                <AutoGrowTextarea
+                  id="new-notes"
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className={FIELD}
+                />
+              </div>
+            </div>
+          </details>
         </div>
 
-        <div className="space-y-1.5">
-          <label className={LABEL} htmlFor="new-notes">
-            Notes
-          </label>
-          <AutoGrowTextarea
-            id="new-notes"
-            rows={2}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            className={FIELD}
-          />
-        </div>
+        <footer className="flex items-center justify-end gap-2 border-t border-line px-5 py-3.5">
+          <p aria-live="polite" className="mr-auto min-w-0 text-sm text-danger">
+            {error}
+          </p>
 
-        <p aria-live="polite" className="text-xs text-danger">
-          {error}
-        </p>
-
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-md px-3 py-1.5 text-sm text-ink-2 transition-colors hover:bg-elevated hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
+          <button type="button" onClick={onClose} className={BUTTON_PLAIN}>
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={saving || !title.trim()}
-            className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-canvas transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            {saving ? "Creating…" : "Create Task"}
+          <button type="submit" disabled={saving || !title.trim()} className={BUTTON_PRIMARY}>
+            {saving ? "Creating…" : "Create task"}
           </button>
-        </div>
+        </footer>
       </form>
     </div>
   );

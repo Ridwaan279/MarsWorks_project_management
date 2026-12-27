@@ -41,9 +41,9 @@ describe("the timeline's people", () => {
   it("makes the signed-in member's bars glow, and says so in the key", () => {
     const html = render("kai");
     expect(html.match(/var\(--glow-mine-halo\)/g)?.length).toBe(2); // one bar, one key swatch
-    expect(html).toContain("your tasks");
+    expect(html).toContain("Your tasks");
     expect(render()).not.toContain("--glow-mine-halo");
-    expect(render()).not.toContain("your tasks");
+    expect(render()).not.toContain("Your tasks");
   });
 
   it("outlines the bar of a task with no spare time", () => {

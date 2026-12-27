@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import type { MemberView, TeamView } from "@/lib/project";
 import { MemberOptions } from "./MemberOptions";
+import { FIELD, LABEL } from "./ui";
 
 /**
  * Pick any number of people to assign.
@@ -32,7 +33,8 @@ export function AssigneePicker({
   readOnly?: boolean;
 }) {
   const chosen = new Set(value);
-  const own = members.filter((m) => m.teamId === teamId);
+  // Someone only looking wants to know who is on it, not who could be.
+  const own = members.filter((m) => m.teamId === teamId && (!readOnly || chosen.has(m.id)));
   const others = members.filter((m) => m.teamId !== teamId);
   const chosenElsewhere = others.filter((m) => chosen.has(m.id));
   const teamName = teams.find((t) => t.id === teamId)?.name ?? "This sub-team";
@@ -43,33 +45,27 @@ export function AssigneePicker({
   return (
     <div role="group" aria-labelledby={`${id}-label`} className="space-y-2">
       <div className="flex items-baseline justify-between gap-2">
-        <span id={`${id}-label`} className="block text-xs font-medium text-ink-2">
+        <span id={`${id}-label`} className={LABEL}>
           Assignees
         </span>
-        <span className="text-[11px] text-ink-3 tabular-nums">
-          {value.length === 0 ? "Nobody yet" : `${value.length} assigned`}
+        <span className="text-sm text-ink-2 tabular-nums">
+          {value.length === 0 ? readOnly ? "Nobody" : "Nobody yet" : readOnly ? null : `${value.length} chosen`}
         </span>
       </div>
 
-      {own.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
+      {own.length === 0 && !readOnly ? <p className="text-sm text-ink-2">{teamName} has nobody listed yet.</p> : null}
+      {own.length + chosenElsewhere.length > 0 ? (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-2">
           {own.map((member) => (
-            <PersonChip
+            <PersonOption
               key={member.id}
               name={member.name}
               on={chosen.has(member.id)}
               onClick={() => toggle(member.id)}
             />
           ))}
-        </div>
-      ) : (
-        <p className="text-xs text-ink-3">{teamName} has nobody listed yet.</p>
-      )}
-
-      {chosenElsewhere.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
           {chosenElsewhere.map((member) => (
-            <PersonChip
+            <PersonOption
               key={member.id}
               name={member.name}
               team={teams.find((t) => t.id === member.teamId)?.name}
@@ -88,9 +84,9 @@ export function AssigneePicker({
             if (e.target.value && !chosen.has(e.target.value)) onChange([...value, e.target.value]);
           }}
           aria-label="Add someone from another sub-team"
-          className="w-full min-w-0 rounded-md border border-dashed border-line bg-canvas px-2.5 py-1.5 text-xs text-ink-3 focus:border-accent focus:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className={`${FIELD} text-ink-2`}
         >
-          <option value="">+ Add someone from another sub-team…</option>
+          <option value="">Add someone from another sub-team…</option>
           <MemberOptions members={others.filter((m) => !chosen.has(m.id))} teams={teams} />
         </select>
       ) : null}
@@ -98,7 +94,9 @@ export function AssigneePicker({
   );
 }
 
-function PersonChip({
+/** One person, ticked or not. A row with a square tick box: the same thing it
+ *  is on paper, and quicker to run an eye down than a cloud of labels. */
+function PersonOption({
   name,
   team,
   on,
@@ -116,27 +114,27 @@ function PersonChip({
       onClick={onClick}
       title={on ? `Unassign ${name}` : `Assign ${name}`}
       className={clsx(
-        "inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-        on
-          ? "border-accent/60 bg-accent/15 text-ink"
-          : "border-line text-ink-2 hover:border-line-strong hover:text-ink",
+        "-mx-1.5 flex min-h-9 items-center gap-2.5 rounded-md px-1.5 py-1 text-left text-sm transition-colors enabled:hover:bg-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+        on ? "font-semibold text-ink" : "text-ink-2 enabled:hover:text-ink",
       )}
     >
       <span
         aria-hidden
         className={clsx(
-          "grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full ring-1",
-          on ? "bg-accent ring-accent" : "ring-line",
+          "grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[4px]",
+          on ? "bg-accent text-on-accent" : "ring-1 ring-line-strong ring-inset",
         )}
       >
         {on ? (
-          <svg viewBox="0 0 12 12" className="h-2.5 w-2.5 text-canvas" fill="currentColor">
-            <path d="M10 3 4.5 8.5 2 6l1-1 1.5 1.5L9 2l1 1Z" />
+          <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m2.5 6.5 2.25 2.25L9.5 3.75" />
           </svg>
         ) : null}
       </span>
-      {name}
-      {team ? <span className="text-ink-3">· {team}</span> : null}
+      <span className="min-w-0 leading-tight">
+        {name}
+        {team ? <span className="block text-xs font-normal text-ink-2">{team}</span> : null}
+      </span>
     </button>
   );
 }

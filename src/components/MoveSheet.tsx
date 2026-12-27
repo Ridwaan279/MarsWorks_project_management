@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import clsx from "clsx";
 import { BOARD_COLUMNS, type TaskStatus } from "@/lib/domain";
+import { DIALOG_TITLE } from "./ui";
 
 /**
  * Move a card to another column without dragging it.
@@ -50,16 +51,16 @@ export function MoveSheet({
         onClick={onCancel}
         className="absolute inset-0 bg-black/55"
       />
-      <div className="relative w-full max-w-md rounded-t-2xl border border-line bg-panel pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl shadow-black/40 sm:rounded-2xl sm:pb-2">
-        <div className="space-y-0.5 px-4 pt-4 pb-2">
-          <h2 id="move-heading" className="text-sm font-semibold">
+      <div className="relative w-full max-w-md rounded-t-xl border border-line-strong bg-panel pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-2xl shadow-black/40 sm:rounded-xl sm:pb-2">
+        <div className="space-y-0.5 px-5 pt-5 pb-2">
+          <h2 id="move-heading" className={DIALOG_TITLE}>
             Move to
           </h2>
-          <p className="truncate text-xs text-ink-3">
-            <span className="font-mono" translate="no">
+          <p className="truncate text-sm text-ink-2">
+            <span className="tabular-nums" translate="no">
               {taskKey}
             </span>{" "}
-            &middot; {taskTitle}
+            {taskTitle}
           </p>
         </div>
 
@@ -73,22 +74,15 @@ export function MoveSheet({
                   disabled={here}
                   onClick={() => onMove(column.status)}
                   className={clsx(
-                    "flex w-full items-center gap-2.5 rounded-lg px-3 py-3 text-left text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent",
+                    "flex w-full items-center gap-2.5 rounded-lg min-h-12 px-3 text-left text-base transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent",
                     here
-                      ? "cursor-default bg-elevated font-medium text-ink"
-                      : "text-ink-2 hover:bg-elevated hover:text-ink",
+                      ? "cursor-default font-semibold text-ink"
+                      : "text-ink hover:bg-elevated",
                   )}
                 >
-                  <span
-                    aria-hidden
-                    className={clsx(
-                      "h-4 w-0.5 shrink-0 rounded-full",
-                      here ? "bg-accent" : "bg-transparent",
-                    )}
-                  />
                   <span className="flex-1">{column.label}</span>
                   {here ? (
-                    <span className="text-[11px] text-ink-3">current</span>
+                    <span className="text-sm font-normal text-ink-2">It is here now</span>
                   ) : null}
                 </button>
               </li>

@@ -3,7 +3,7 @@ import clsx from "clsx";
 export const BUILDER_NAME = "Ridwaan Joomun";
 export const BUILDER_LINKEDIN = "https://www.linkedin.com/in/ridwaan-joomun/";
 
-/** LinkedIn's "in" mark, in the text colour until hovered. */
+/** LinkedIn's "in" mark, in the text colour. */
 export function LinkedInMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden>
@@ -13,38 +13,25 @@ export function LinkedInMark({ className }: { className?: string }) {
 }
 
 /**
- * Who built the site, linking to their LinkedIn. Small and quiet: on the
- * sign-in page, in the header on wide screens, and in the account menu.
- *
- * Where it shows is the caller's: `display` is the class that shows it
- * ("flex", or "hidden xl:flex"). Kept out of the shared classes because a
- * "flex" here would beat a caller's "hidden" -- Tailwind orders by its
- * stylesheet, not by the class list.
+ * Who built the site, linking to their LinkedIn: on the sign-in page, at the
+ * foot of the overview, and in the account menu. One link at a readable size.
  */
-export function BuiltBy({ display = "flex", className }: { display?: string; className?: string }) {
+export function BuiltBy({ className }: { className?: string }) {
   return (
-    <p className={clsx(display, "items-center gap-1.5 text-[11px] text-ink-3 italic", className)}>
+    <a
+      href={BUILDER_LINKEDIN}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={`Built by ${BUILDER_NAME}. Opens their LinkedIn in a new tab`}
+      className={clsx(
+        "inline-flex items-center gap-2 rounded text-sm text-ink-2 transition-colors hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+        className,
+      )}
+    >
+      <LinkedInMark className="h-4 w-4 shrink-0" />
       <span>
-        Built by{" "}
-        <a
-          href={BUILDER_LINKEDIN}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="rounded font-medium text-ink-2 underline-offset-2 hover:text-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          {BUILDER_NAME}
-        </a>
+        Built by <span className="font-semibold text-ink">{BUILDER_NAME}</span>
       </span>
-      <a
-        href={BUILDER_LINKEDIN}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={`${BUILDER_NAME} on LinkedIn (opens in a new tab)`}
-        title="LinkedIn"
-        className="rounded text-ink-3 transition-colors hover:text-[#0a66c2] focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      >
-        <LinkedInMark className="h-3.5 w-3.5" />
-      </a>
-    </p>
+    </a>
   );
 }

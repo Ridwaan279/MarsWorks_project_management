@@ -5,7 +5,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { MemberView, TaskView, TeamView } from "@/lib/project";
 import { behindPlanDays, type ScheduledTask } from "@/lib/schedule";
-import { NameChips, PRIORITY_COLOUR, ProgressBar, TeamDot } from "./ui";
+import { Names, PRIORITY_COLOUR, ProgressBar, teamInk } from "./ui";
 import { PRIORITY_LABEL } from "@/lib/domain";
 import { useCoarsePointer } from "./media";
 import { checklistProgress } from "@/lib/progress";
@@ -30,40 +30,25 @@ export interface TaskCardProps {
 }
 
 /**
- * Dress a card in its sub-team's colour so the board reads as one stream per
- * team at a glance rather than one undifferentiated wall: a solid rail down the
- * left edge, an outline carrying the same hue, and a faint wash of it behind.
+ * Dress a card in its sub-team's colour, so the board reads as one stream per
+ * team at a glance: the whole card is washed in it, and the team's name is
+ * written across the top in it. One strong signal and a word, rather than a
+ * stripe, a dot and an outline all saying the same thing.
  *
- * The outline is mixed with the neutral border rather than used neat. A dozen
- * saturated rectangles side by side fight each other and drown the schedule
- * warnings, which matter more than whose card it is; mixed, each team is
- * still told apart at a glance but red still means behind plan.
- *
- * Being behind plan rides on a ring rather than the border, because the
- * border is spoken for, and is said in words on the card too. The ring and
- * the glow on the viewer's own cards live in one box-shadow: an inline
- * boxShadow replaces Tailwind's ring utilities wholesale, so none of them can
- * be left to a class.
+ * The outline is then free to mean something is up: red for flagged or
+ * blocked, a blocker's priority colour, and otherwise barely there. The glow
+ * on the viewer's own cards sits outside it; see --glow-mine in globals.css.
  */
-function cardStyle(colour: string, behind: boolean, mine = false, outline?: string): React.CSSProperties {
-  const rail = `inset 3px 0 0 0 ${colour}`;
-  const ring = behind ? "0 0 0 1px color-mix(in srgb, var(--color-danger) 55%, transparent)" : null;
+function cardStyle(colour: string, flagged: boolean, mine: boolean, blocker?: string): React.CSSProperties {
+  const outline = flagged ? "var(--color-danger)" : blocker;
+  const edge = outline ?? `color-mix(in srgb, ${colour} 32%, var(--color-card))`;
   return {
-    backgroundColor: `color-mix(in srgb, ${colour} 7%, var(--color-card))`,
-    // A blocker is outlined in its priority's colour instead; the rail
-    // still says whose it is.
-    borderColor: outline ?? `color-mix(in srgb, ${colour} 70%, var(--color-border))`,
-    // Listed first is drawn on top, so the behind-plan ring stays visible
-    // along the inside of the glow.
-    boxShadow: [rail, ring, mine ? MINE_GLOW : null].filter(Boolean).join(", "),
+    backgroundColor: `color-mix(in srgb, ${colour} 15%, var(--color-card))`,
+    boxShadow: [`inset 0 0 0 ${outline ? "1.5px" : "1px"} ${edge}`, mine ? "var(--glow-mine)" : null]
+      .filter(Boolean)
+      .join(", "),
   };
 }
-
-/**
- * The glow on the signed-in member's own tasks, so they can find their work
- * on a board of sixty people's. See --glow-mine in globals.css.
- */
-const MINE_GLOW = "var(--glow-mine)";
 
 /** The visual card. Shared by the sortable card and the drag overlay. */
 export function TaskCardBody({
@@ -74,7 +59,6 @@ export function TaskCardBody({
   viewerId,
   scheduled,
   dragging,
-  canEdit,
   onToggleFlag,
   onMove,
 }: Omit<TaskCardProps, "onOpen"> & { dragging?: boolean }) {
@@ -93,198 +77,164 @@ export function TaskCardBody({
     task.status === "DONE" || task.status === "IN_REVIEW" ? [] : task.blocks.filter((b) => b.blocking);
   const blockerColour = blocking.length > 0 ? PRIORITY_COLOUR[task.priority] : undefined;
 
+  const undated = !task.plannedEnd && task.status !== "DONE";
+  const tight = Boolean(scheduled?.isCritical) && task.status !== "DONE";
+  const urgent = task.priority === "CRITICAL";
+  const waitingOn = task.blockedBy.length;
+
   return (
     <div
       data-mine={mine || undefined}
       data-blocker={blockerColour ? task.priority : undefined}
-      style={
-        task.flagged
-          ? { boxShadow: `inset 3px 0 0 0 ${team.colour}${mine ? `, ${MINE_GLOW}` : ""}` }
-          : cardStyle(team.colour, behind > 0, mine, blockerColour)
-      }
-      className={clsx(
-        "space-y-2.5 rounded-lg border p-3 pl-3.5 text-left transition-[transform,box-shadow] duration-200 group-hover/card:-translate-y-px",
-        // A flagged card keeps the red outline: "someone raised this by hand"
-        // outranks whose card it is. The team rail above still identifies it.
-        task.flagged && "border-danger bg-danger/10 ring-1 ring-danger/40",
-        dragging && "card-overlay",
-      )}
+      style={cardStyle(team.colour, task.flagged, mine, blockerColour)}
+      className={clsx("rounded-lg px-3 pt-2 pb-2.5 text-left", dragging && "card-overlay")}
     >
-      <div className="flex items-start gap-2">
-        <TeamDot colour={team.colour} className="mt-1.5" />
-        <p className="min-w-0 flex-1 text-sm leading-snug">{task.title}</p>
-        {/* Rendered as a real button only on the board; the drag overlay gets
-            a plain icon, because a button inside the overlay cannot be used. */}
-        {onMove ? (
-          <button
-            type="button"
-            aria-label={`Move ${task.key} to another column`}
-            title="Move to another column"
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              e.preventDefault();
-              onMove(task.id);
-            }}
-            className="-m-1 shrink-0 rounded p-1.5 text-ink-3 transition-colors hover:text-ink-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:hidden"
-          >
-            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
-              <path d="M9.3 2.3a1 1 0 0 1 1.4 0l3 3a1 1 0 0 1 0 1.4l-3 3a1 1 0 0 1-1.4-1.4L10.6 7H3a1 1 0 0 1 0-2h7.6L9.3 3.7a1 1 0 0 1 0-1.4Z" />
-            </svg>
-          </button>
-        ) : null}
-        {onToggleFlag ? (
-          <button
-            type="button"
-            aria-pressed={task.flagged}
-            aria-label={task.flagged ? `Remove flag from ${task.key}` : `Flag ${task.key}`}
-            title={task.flagged ? "Flagged — click to clear" : "Flag for attention"}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              // Without this the board treats the click as opening the card.
-              e.stopPropagation();
-              e.preventDefault();
-              onToggleFlag(task.id, !task.flagged);
-            }}
-            className={clsx(
-              "-m-1 shrink-0 rounded p-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-              task.flagged
-                ? "text-danger hover:text-danger/80"
-                : "text-ink-3 hover:text-ink-2",
-            )}
-          >
-            <FlagIcon filled={task.flagged} />
-          </button>
-        ) : task.flagged || canEdit !== false ? (
-          // A guest cannot flag, so an empty flag would only invite a click.
-          <span className={task.flagged ? "text-danger" : "text-ink-3"}>
-            <FlagIcon filled={task.flagged} />
-          </span>
-        ) : null}
+      <div className="flex h-7 items-center gap-2 text-xs">
+        <span className="min-w-0 truncate font-bold" style={{ color: teamInk(team.colour) }}>
+          {team.name}
+        </span>
+        <span className="shrink-0 text-ink-2 tabular-nums" translate="no">
+          {task.key}
+        </span>
+        <span className="-mr-1.5 ml-auto flex shrink-0 items-center">
+          {/* Rendered as a real button only on the board; the drag overlay
+              gets a plain icon, because a button inside it cannot be used. */}
+          {onMove ? (
+            <button
+              type="button"
+              aria-label={`Move ${task.key} to another column`}
+              title="Move to another column"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                onMove(task.id);
+              }}
+              className={clsx(CARD_BUTTON, "text-ink-2 sm:hidden")}
+            >
+              <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M3 8h10M9.5 4.5 13 8l-3.5 3.5" />
+              </svg>
+            </button>
+          ) : null}
+          {onToggleFlag ? (
+            <button
+              type="button"
+              aria-pressed={task.flagged}
+              aria-label={task.flagged ? `Remove flag from ${task.key}` : `Flag ${task.key}`}
+              title={task.flagged ? "Flagged. Click to clear" : "Flag for attention"}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                // Without this the board treats the click as opening the card.
+                e.stopPropagation();
+                e.preventDefault();
+                onToggleFlag(task.id, !task.flagged);
+              }}
+              className={clsx(
+                CARD_BUTTON,
+                task.flagged
+                  ? "text-danger"
+                  : // An outline flag on every card is noise until you reach
+                    // for one; with a mouse it appears on the card you are on.
+                    "text-ink-2 hover:text-ink [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover/card:opacity-100 [@media(hover:hover)]:group-focus-within/card:opacity-100",
+              )}
+            >
+              <FlagIcon filled={task.flagged} />
+            </button>
+          ) : task.flagged ? (
+            <span className="p-1.5 text-danger">
+              <FlagIcon filled />
+            </span>
+          ) : null}
+        </span>
       </div>
 
-      {!task.plannedEnd && task.status !== "DONE" ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span
-            title="No planned end date, so this task is invisible to the forecast"
-            className="rounded bg-warning/15 px-1.5 py-0.5 text-[10px] text-warning"
-          >
-            undated
-          </span>
-        </div>
+      <p className="text-[15px] leading-snug font-semibold text-pretty [overflow-wrap:anywhere]">{task.title}</p>
+
+      {/* Why it is stuck is the first thing anyone asks of a red card. */}
+      {task.flagged && task.flagReason ? (
+        <p className="mt-1 line-clamp-3 text-sm leading-snug text-ink text-pretty">{task.flagReason}</p>
       ) : null}
 
-      {/* Progress is only drawn when a checklist produces it; see
-          checklistProgress. The count sits beside the bar rather than in the
-          footer, where it was easy to miss. */}
-      {checklist && task.status !== "DONE" ? (
-        <div
-          className="flex items-center gap-2"
-          title={`${checklist.done} of ${checklist.total} checklist items done`}
-        >
-          <div className="min-w-0 flex-1">
-            <ProgressBar value={checklist.percent} colour={team.colour} />
-          </div>
-          <span className="flex shrink-0 items-center gap-1 text-[11px] tabular-nums text-ink-2">
-            <svg viewBox="0 0 16 16" className="h-3 w-3" fill="currentColor" aria-hidden>
-              <path d="M6.2 11.3 3 8.1l1-1 2.2 2.2L12 3.5l1 1-6.8 6.8Z" />
-            </svg>
-            {checklist.done}/{checklist.total}
-          </span>
-        </div>
-      ) : null}
-
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-ink-3">
-          <span className="font-mono" translate="no">
-            {task.key}
-          </span>
-          {task.blockedBy.length > 0 ? (
-            <span
-              title={`Waiting on ${task.blockedBy.map((b) => b.key).join(", ")}`}
-              className="flex items-center gap-0.5"
-            >
-              <svg viewBox="0 0 16 16" className="h-3 w-3" fill="currentColor" aria-hidden>
-                <path d="M5 7V5a3 3 0 1 1 6 0v2h.5A1.5 1.5 0 0 1 13 8.5v4A1.5 1.5 0 0 1 11.5 14h-7A1.5 1.5 0 0 1 3 12.5v-4A1.5 1.5 0 0 1 4.5 7H5Zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2Z" />
-              </svg>
-              {task.blockedBy.length}
-            </span>
-          ) : null}
-          {task.links.length > 0 ? (
-            <span title={`${task.links.length} link(s)`} className="flex items-center gap-0.5">
-              <svg viewBox="0 0 16 16" className="h-3 w-3" fill="currentColor" aria-hidden>
-                <path d="M6.2 9.8a2.5 2.5 0 0 0 3.6 0l2-2a2.55 2.55 0 0 0-3.6-3.6l-.8.8 1 1 .8-.8a1.15 1.15 0 0 1 1.6 1.6l-2 2a1.15 1.15 0 0 1-1.6 0l-1 1Z" />
-                <path d="M9.8 6.2a2.5 2.5 0 0 0-3.6 0l-2 2a2.55 2.55 0 0 0 3.6 3.6l.8-.8-1-1-.8.8a1.15 1.15 0 0 1-1.6-1.6l2-2a1.15 1.15 0 0 1 1.6 0l1-1Z" />
-              </svg>
-              {task.links.length}
-            </span>
-          ) : null}
+      {behind > 0 || undated || blockerColour || tight || waitingOn > 0 || urgent ? (
+        <ul className="mt-1.5 space-y-0.5 text-xs text-ink-2">
           {blockerColour ? (
-            <span
-              title={`Blocking ${blocking.map((b) => `${b.key} ${b.title}`).join(", ")}. ${PRIORITY_LABEL[task.priority]} priority. When this is Done or In review, ${blocking.length === 1 ? "it goes" : "they go"} back to In progress.`}
-              className="rounded px-1 font-medium"
-              style={{ color: blockerColour, backgroundColor: `color-mix(in srgb, ${blockerColour} 16%, transparent)` }}
+            <li
+              title={`Blocking ${blocking.map((b) => `${b.key} ${b.title}`).join(", ")}. When this is Done or In review, ${blocking.length === 1 ? "it goes" : "they go"} back to In progress.`}
+              className="font-semibold"
+              style={{ color: blockerColour }}
             >
-              Blocking {blocking.length === 1 ? blocking[0].key : `${blocking.length} tasks`} · {PRIORITY_LABEL[task.priority]}
-            </span>
-          ) : task.priority === "CRITICAL" ? (
-            <span title="Critical priority" className="rounded bg-danger/15 px-1 font-medium text-danger">
-              Critical
-            </span>
+              Blocking {blocking.length === 1 ? blocking[0].key : `${blocking.length} tasks`},{" "}
+              {PRIORITY_LABEL[task.priority].toLowerCase()} priority
+            </li>
+          ) : urgent ? (
+            // Still said once finished, but no longer shouted.
+            <li className={task.status === "DONE" ? undefined : "font-semibold text-danger"}>Critical priority</li>
           ) : null}
           {behind > 0 ? (
-            <span
-              title={`Expected to finish ${behind} days after its planned end date.`}
-              className="rounded bg-danger/15 px-1 font-medium text-danger"
-            >
+            <li title={`Expected to finish ${behind} days after its planned end date.`} className="font-semibold text-danger">
               {behind} days behind
-            </span>
+            </li>
+          ) : undated ? (
+            <li title="Without a planned end date this task can't be forecast" className="font-medium text-warning">
+              No end date
+            </li>
           ) : null}
-          {scheduled && scheduled.isCritical && task.status !== "DONE" ? (
-            <span
-              title="No spare time: if this task finishes late, the work after it does too."
-              className="rounded bg-accent/15 px-1 font-medium text-accent"
-            >
-              No spare time
-            </span>
+          {tight ? (
+            <li title="If this task finishes late, the work after it does too.">No spare time</li>
           ) : null}
-        </div>
-        {people.length === 0 && !task.ownerLabel ? (
-          <span className="shrink-0 text-[11px] text-ink-3">Unassigned</span>
-        ) : null}
-      </div>
+          {waitingOn > 0 ? (
+            <li title={task.blockedBy.map((b) => `${b.key} ${b.title}`).join(", ")}>
+              Waiting on {waitingOn === 1 ? task.blockedBy[0].key : `${waitingOn} tasks`}
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
 
-      {/* Who it is for, by first name, on a line of its own so the names
-          have room to be read. A group ("Executive Team") is said as well. */}
-      {people.length > 0 || task.ownerLabel ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          <NameChips people={people} />
+      {/* Who it is for, by first name, with how far its checklist has got. A
+          group ("Executive Team") is named as well. */}
+      <div className="mt-2 flex items-end justify-between gap-3 text-sm leading-snug">
+        <p className="min-w-0">
+          <Names people={people} className="font-semibold" />
           {task.ownerLabel ? (
-            <span
-              title={task.ownerLabel}
-              className="max-w-full truncate rounded-full px-2 py-0.5 text-xs text-ink-2 ring-1 ring-line ring-inset"
-            >
+            <span className="text-ink-2">
+              {people.length > 0 ? ", " : ""}
               {task.ownerLabel}
             </span>
           ) : null}
-        </div>
-      ) : null}
+          {people.length === 0 && !task.ownerLabel ? <span className="text-ink-3">Unassigned</span> : null}
+        </p>
+        {checklist && task.status !== "DONE" ? (
+          <span
+            className="shrink-0 text-xs text-ink-2 tabular-nums"
+            title={`${checklist.done} of ${checklist.total} checklist items done`}
+          >
+            {checklist.done}/{checklist.total}
+            <ProgressBar value={checklist.percent} colour={team.colour} className="mt-1 h-1 w-8" />
+          </span>
+        ) : null}
+      </div>
       {mine ? <span className="sr-only">Assigned to you.</span> : null}
     </div>
   );
 }
 
+const CARD_BUTTON =
+  "rounded p-1.5 transition-[color,opacity] focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+
 function FlagIcon({ filled }: { filled: boolean }) {
   return (
     <svg
       viewBox="0 0 16 16"
-      className="h-3.5 w-3.5"
+      className="h-4 w-4"
       fill={filled ? "currentColor" : "none"}
       stroke="currentColor"
-      strokeWidth={filled ? 0 : 1.5}
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden
     >
-      <path d="M3.75 2v12M3.75 3h7.7a.6.6 0 0 1 .47.97L10.4 6.2a.5.5 0 0 0 0 .6l1.52 2.23a.6.6 0 0 1-.47.97h-7.7" />
+      <path d="M4 14V2.75M4 3h8.25l-1.9 3.5 1.9 3.5H4" />
     </svg>
   );
 }

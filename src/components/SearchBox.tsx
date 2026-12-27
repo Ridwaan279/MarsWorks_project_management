@@ -38,7 +38,7 @@ export function SearchBox({
       <svg
         viewBox="0 0 16 16"
         aria-hidden
-        className="pointer-events-none absolute left-2.5 h-3.5 w-3.5 text-ink-3"
+        className="pointer-events-none absolute left-3 h-4 w-4 text-ink-3"
         fill="none"
         stroke="currentColor"
         strokeWidth="1.6"
@@ -63,7 +63,7 @@ export function SearchBox({
         placeholder="Search tasks"
         autoComplete="off"
         spellCheck={false}
-        className="w-full min-w-0 rounded-md border border-line bg-panel py-1.5 pr-14 pl-8 text-xs text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent [&::-webkit-search-cancel-button]:hidden"
+        className="h-9 w-full min-w-0 rounded-md border border-line bg-panel pr-14 pl-9 text-sm text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent [&::-webkit-search-cancel-button]:hidden"
       />
       {value ? (
         <button
@@ -73,18 +73,11 @@ export function SearchBox({
             input.current?.focus();
           }}
           aria-label="Clear the search"
-          className="absolute right-1.5 rounded px-1.5 py-0.5 text-[11px] text-ink-3 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="absolute right-1.5 rounded px-1.5 py-0.5 text-xs text-ink-3 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           Clear
         </button>
-      ) : (
-        <kbd
-          aria-hidden
-          className="pointer-events-none absolute right-2 hidden rounded border border-line px-1 text-[10px] text-ink-3 sm:inline"
-        >
-          /
-        </kbd>
-      )}
+      ) : null}
     </div>
   );
 }

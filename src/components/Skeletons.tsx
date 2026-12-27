@@ -10,22 +10,20 @@
 
 export function PageSkeleton() {
   return (
-    <div className="mx-auto max-w-6xl space-y-10 px-4 py-10 sm:px-6">
-      <div className="space-y-3">
-        <div className="skeleton h-8 w-64" />
-        <div className="skeleton h-4 w-full max-w-2xl" />
+    <div className="mx-auto max-w-[78rem] space-y-12 px-4 py-10 sm:px-6 sm:py-12">
+      <div className="space-y-4">
+        <div className="skeleton h-10 w-full max-w-xl" />
+        <div className="skeleton h-5 w-full max-w-md" />
       </div>
-      <div className="space-y-3">
-        <div className="skeleton h-3 w-24" />
-        <div className="skeleton h-56 w-full" />
-      </div>
-      <div className="space-y-3">
-        <div className="skeleton h-3 w-24" />
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 8 }, (_, i) => (
-            <div key={i} className="skeleton h-36" />
-          ))}
-        </div>
+      <div className="grid gap-x-16 gap-y-12 lg:grid-cols-[1.55fr_1fr]">
+        {[8, 5].map((rows) => (
+          <div key={rows} className="space-y-8">
+            <div className="skeleton h-6 w-32" />
+            {Array.from({ length: rows }, (_, i) => (
+              <div key={i} className="skeleton h-9" />
+            ))}
+          </div>
+        ))}
       </div>
       <span className="sr-only" role="status">
         Loading
@@ -38,19 +36,19 @@ export function BoardSkeleton() {
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] flex-col">
       <div className="flex items-center gap-3 border-b border-line px-4 py-3 sm:px-6">
-        <div className="skeleton h-7 w-40" />
-        <div className="skeleton h-7 w-44" />
-        <div className="skeleton h-7 w-36" />
+        <div className="skeleton h-9 w-40" />
+        <div className="skeleton h-9 w-44" />
+        <div className="skeleton h-9 w-36" />
       </div>
-      <div className="flex flex-1 gap-3 overflow-hidden px-4 py-4 sm:px-6">
-        {Array.from({ length: 5 }, (_, col) => (
+      <div className="flex flex-1 gap-2 overflow-hidden px-4 py-4 sm:px-6">
+        {Array.from({ length: 6 }, (_, col) => (
           <div
             key={col}
-            className="flex w-[290px] shrink-0 flex-col gap-2 rounded-xl border border-line bg-panel/60 p-2"
+            className="flex w-[290px] shrink-0 flex-col gap-2 rounded-xl bg-surface p-2 lg:w-auto lg:flex-1"
           >
-            <div className="skeleton mb-1 h-5 w-28" />
+            <div className="skeleton my-2 ml-1.5 h-5 w-28" />
             {Array.from({ length: 4 - (col % 3) }, (_, i) => (
-              <div key={i} className="skeleton h-20" />
+              <div key={i} className="skeleton h-28" />
             ))}
           </div>
         ))}
@@ -66,12 +64,12 @@ export function TimelineSkeleton() {
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] flex-col">
       <div className="flex items-center gap-3 border-b border-line px-4 py-3 sm:px-6">
-        <div className="skeleton h-7 w-36" />
-        <div className="skeleton h-7 w-40" />
-        <div className="skeleton h-7 w-32" />
+        <div className="skeleton h-9 w-36" />
+        <div className="skeleton h-9 w-40" />
+        <div className="skeleton h-9 w-32" />
       </div>
       <div className="flex flex-1 overflow-hidden">
-        <div className="w-60 shrink-0 space-y-2 border-r border-line p-3">
+        <div className="w-[360px] max-w-[45%] shrink-0 space-y-2 border-r border-line p-3">
           {Array.from({ length: 14 }, (_, i) => (
             <div key={i} className="skeleton h-5" style={{ width: `${60 + ((i * 13) % 35)}%` }} />
           ))}

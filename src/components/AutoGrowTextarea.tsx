@@ -40,7 +40,7 @@ export function AutoGrowTextarea({
     <textarea
       ref={ref}
       value={value}
-      className={clsx(className, "resize-none overflow-hidden")}
+      className={clsx(className, "block resize-none overflow-hidden")}
       {...props}
     />
   );

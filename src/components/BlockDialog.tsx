@@ -1,20 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import clsx from "clsx";
 import { PRIORITY_LABEL, TASK_PRIORITIES, type TaskPriority, type TaskStatus } from "@/lib/domain";
 import type { MemberView, TaskView, TeamView } from "@/lib/project";
 import { AssigneePicker } from "./AssigneePicker";
-import { PRIORITY_COLOUR } from "./ui";
+import { BUTTON_DANGER, BUTTON_OUTLINE, BUTTON_PLAIN, DIALOG_PANEL, DIALOG_TITLE, FIELD, LABEL, PRIORITY_COLOUR, SEGMENTS, segment } from "./ui";
 
 /** What a task can be blocked on: a task made here, or one that exists. */
 type Blocker =
   | { kind: "new"; key: number; title: string; teamId: string; priority: TaskPriority; assigneeIds: string[] }
   | { kind: "existing"; key: number; taskId: string };
-
-const FIELD =
-  "w-full min-w-0 rounded-md border border-line bg-elevated px-2.5 py-1.5 text-sm text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent";
-const LABEL = "block text-xs font-medium text-ink-2";
 
 /** Done and In review clear a block, so they cannot be what one waits on. */
 const CLEARED: TaskStatus[] = ["DONE", "IN_REVIEW"];
@@ -94,7 +89,6 @@ export function BlockDialog({
         !task.blockedBy.some((d) => d.id === t.id && d.blocking),
     )
     .sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true }));
-  const teamName = (id: string) => teams.find((t) => t.id === id)?.name ?? "";
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -142,18 +136,18 @@ export function BlockDialog({
         onSubmit={submit}
         // Typing a fix clears the last complaint rather than leaving it up.
         onChange={() => setError(null)}
-        className="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col rounded-xl border border-line bg-panel shadow-2xl shadow-black/40"
+        className={`flex max-h-[calc(100dvh-1.5rem)] max-w-xl flex-col ${DIALOG_PANEL}`}
       >
-        <div className="space-y-1 border-b border-line px-4 py-3">
-          <h2 id="block-heading" className="text-sm font-semibold text-danger">
+        <div className="space-y-1 border-b border-line px-5 pt-5 pb-4">
+          <h2 id="block-heading" className={DIALOG_TITLE}>
             {already ? "Add what it is waiting on" : "Block this task"}
           </h2>
-          <p className="truncate text-xs text-ink-3">
-            <span className="font-mono" translate="no">{task.key}</span> &middot; {task.title}
+          <p className="truncate text-sm text-ink-2">
+            <span className="tabular-nums" translate="no">{task.key}</span> {task.title}
           </p>
         </div>
 
-        <div className="selectable min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
+        <div className="selectable min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
           <div className="space-y-1.5">
             <label htmlFor="block-reason" className={LABEL}>
               Why is it blocked?
@@ -169,27 +163,24 @@ export function BlockDialog({
               placeholder="e.g. Can't test until the motor drivers arrive"
               className={`${FIELD} resize-y`}
             />
-            <p className="text-[11px] text-ink-3">The task is flagged with this, so everyone can see why.</p>
           </div>
 
           <fieldset className="space-y-2">
             <legend className={LABEL}>
-              What is it waiting on? <span className="font-normal text-ink-3">(optional)</span>
+              What is it waiting on? <span className="font-normal text-ink-2">Optional</span>
             </legend>
-            <p className="text-[11px] text-ink-3 text-pretty">
-              The task, or tasks, that have to happen first. Their sub-team&apos;s lead is told, with the
-              priority, and when they are all Done or In review this task goes back to In progress by itself.
-              Leave this empty to block it with just a reason: it then stays Blocked until someone moves it on.
+            <p className="text-sm text-ink-2 text-pretty">
+              Their sub-team&apos;s lead is told. When it is Done or In review, this task goes back to In
+              progress by itself.
             </p>
 
             {blockers.map((b, i) => (
               <div
                 key={b.key}
-                className="space-y-2.5 rounded-lg border bg-canvas p-3"
-                style={{ borderColor: b.kind === "new" ? `color-mix(in srgb, ${PRIORITY_COLOUR[b.priority]} 60%, var(--color-border))` : undefined }}
+                className="space-y-4 rounded-lg bg-surface p-4"
               >
                 <div className="flex items-center gap-2">
-                  <div role="group" aria-label={`Blocker ${i + 1}`} className="flex rounded-md border border-line p-0.5 text-xs">
+                  <div role="group" aria-label={`Blocker ${i + 1}`} className={`h-9 ${SEGMENTS}`}>
                     {(["new", "existing"] as const).map((kind) => (
                       <button
                         key={kind}
@@ -206,10 +197,7 @@ export function BlockDialog({
                             ),
                           )
                         }
-                        className={clsx(
-                          "rounded px-2.5 py-1 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                          b.kind === kind ? "bg-elevated text-ink" : "text-ink-3 hover:text-ink-2",
-                        )}
+                        className={segment(b.kind === kind)}
                       >
                         {kind === "new" ? "New task" : "Existing task"}
                       </button>
@@ -218,7 +206,7 @@ export function BlockDialog({
                   <button
                     type="button"
                     onClick={() => setBlockers((list) => list.filter((x) => x.key !== b.key))}
-                    className="ml-auto rounded px-1.5 py-0.5 text-xs text-ink-3 hover:text-danger focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className={`-mr-2 ml-auto ${BUTTON_PLAIN}`}
                   >
                     Remove
                   </button>
@@ -226,7 +214,7 @@ export function BlockDialog({
 
                 {b.kind === "new" ? (
                   <>
-                    <div className="space-y-1">
+                    <div className="space-y-1.5">
                       <label htmlFor={`blocker-title-${b.key}`} className={LABEL}>
                         What needs doing
                       </label>
@@ -240,8 +228,8 @@ export function BlockDialog({
                         className={FIELD}
                       />
                     </div>
-                    <div className="grid gap-2.5 sm:grid-cols-2">
-                      <div className="space-y-1">
+                    <div className="grid gap-4">
+                      <div className="space-y-1.5">
                         <label htmlFor={`blocker-team-${b.key}`} className={LABEL}>
                           Sub-team
                         </label>
@@ -258,11 +246,11 @@ export function BlockDialog({
                           ))}
                         </select>
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <span id={`blocker-priority-${b.key}`} className={LABEL}>
                           Priority
                         </span>
-                        <div role="radiogroup" aria-labelledby={`blocker-priority-${b.key}`} className="grid grid-cols-4 gap-1">
+                        <div role="radiogroup" aria-labelledby={`blocker-priority-${b.key}`} className="grid grid-cols-4 gap-1.5">
                           {TASK_PRIORITIES.map((p) => (
                             <button
                               key={p}
@@ -270,7 +258,7 @@ export function BlockDialog({
                               role="radio"
                               aria-checked={b.priority === p}
                               onClick={() => update(b.key, { priority: p })}
-                              className="rounded-md border px-1 py-1.5 text-[11px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                              className="h-9 rounded-md border px-1 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                               style={
                                 b.priority === p
                                   ? {
@@ -278,7 +266,7 @@ export function BlockDialog({
                                       borderColor: PRIORITY_COLOUR[p],
                                       backgroundColor: `color-mix(in srgb, ${PRIORITY_COLOUR[p]} 16%, transparent)`,
                                     }
-                                  : { borderColor: "var(--color-border)", color: "var(--color-text-secondary)" }
+                                  : { borderColor: "var(--color-border-strong)", color: "var(--color-text-secondary)" }
                               }
                             >
                               {PRIORITY_LABEL[p]}
@@ -295,10 +283,9 @@ export function BlockDialog({
                       value={b.assigneeIds}
                       onChange={(assigneeIds) => update(b.key, { assigneeIds })}
                     />
-                    <p className="text-[11px] text-ink-3">Made in {teamName(b.teamId)}&apos;s To do column.</p>
                   </>
                 ) : (
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <label htmlFor={`blocker-task-${b.key}`} className={LABEL}>
                       The task it is waiting on
                     </label>
@@ -313,7 +300,7 @@ export function BlockDialog({
                         .filter((t) => t.id === b.taskId || !chosen.has(t.id))
                         .map((t) => (
                           <option key={t.id} value={t.id}>
-                            {t.key} — {t.title}
+                            {t.key}: {t.title}
                           </option>
                         ))}
                     </select>
@@ -325,30 +312,30 @@ export function BlockDialog({
             <button
               type="button"
               onClick={() => setBlockers((list) => [...list, blank()])}
-              className="w-full rounded-md border border-dashed border-line px-3 py-1.5 text-xs text-ink-2 hover:border-line-strong hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className={BUTTON_OUTLINE}
             >
-              {blockers.length === 0 ? "+ Add a task it is waiting on" : "+ Add another task it is waiting on"}
+              {blockers.length === 0 ? "Add a task" : "Add another task"}
             </button>
           </fieldset>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-line px-4 py-3">
-          <p role="alert" className="mr-auto min-w-0 text-xs text-danger">
+        <div className="flex items-center justify-end gap-2 border-t border-line px-5 py-3.5">
+          <p role="alert" className="mr-auto min-w-0 text-sm text-danger">
             {error}
           </p>
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-md px-3 py-1.5 text-xs text-ink-2 transition-colors hover:bg-elevated hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className={BUTTON_PLAIN}
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="rounded-md bg-danger px-3 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className={BUTTON_DANGER}
           >
-            {saving ? "Saving…" : already ? "Save" : "Block Task"}
+            {saving ? "Saving…" : already ? "Save" : "Block task"}
           </button>
         </div>
       </form>

@@ -18,10 +18,20 @@
   --color-border-strong: #383c44;
   --color-text: #f2f4f7;
   --color-text-secondary: #a9afb8;
-  --color-text-muted: #737a85;
+  /* The palette document has #737a85, which on a card is 3.9:1 -- under the
+     4.5:1 that small text needs. This is the same grey, lifted until it is. */
+  --color-text-muted: #8c939e;
   --color-accent: #f87624;
   --color-accent-hover: #ff8a3d;
   --color-accent-subtle: #2b1a11;
+  /* Text on an orange button. White on this orange is only 2.8:1. */
+  --color-on-accent: #1a0f07;
+  /* Orange as words. The light theme's fill is too pale to read as text. */
+  --accent-ink: var(--color-accent);
+
+  /* How much of a sub-team's own colour goes into its name when written as
+     text; the rest is the text colour. See teamInk in ui.tsx. */
+  --team-ink: 72%;
 
   --color-success: #3fb950;
   --color-warning: #d29922;
@@ -67,10 +77,12 @@
   --color-border-strong: #c4c9d1;
   --color-text: #17191c;
   --color-text-secondary: #5e6672;
-  --color-text-muted: #6b7280;
+  --color-text-muted: #5f6672;
   --color-accent: #e96818;
   --color-accent-hover: #d95d12;
   --color-accent-subtle: #fff1e8;
+  --accent-ink: #b8460a;
+  --team-ink: 50%;
 
   /* The status colours above are tuned for a near-black background. Reused
      unchanged on white they land at 2.2-2.5:1 -- below the 3:1 floor for any
@@ -104,8 +116,10 @@
   --color-ink-3: var(--color-text-muted);
 
   --color-accent: var(--color-accent);
+  --text-color-accent: var(--accent-ink);
   --color-accent-hover: var(--color-accent-hover);
   --color-accent-tint: var(--color-accent-subtle);
+  --color-on-accent: var(--color-on-accent);
 
   --color-today: var(--color-today);
   --color-milestone: var(--color-milestone);
@@ -115,10 +129,18 @@
   --color-danger: var(--color-danger);
   --color-info: var(--color-information);
 
-  --font-sans: var(--font-outfit), ui-sans-serif, system-ui, -apple-system,
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-mono-brand), ui-monospace, SFMono-Regular, Menlo,
-    Consolas, monospace;
+
+  /* Nothing on the site is smaller than this but the timeline's axis. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.125rem;
+
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 10px;
 }
 
 html,
@@ -126,9 +148,31 @@ body {
   background: var(--color-bg);
   color: var(--color-text);
   font-family: var(--font-sans);
+  /* Archivo's word space is narrow at reading sizes. */
+  word-spacing: 0.06em;
   -webkit-font-smoothing: antialiased;
   touch-action: manipulation;
   scroll-behavior: smooth;
+}
+
+/* Archivo carries a width axis: headings are set wide, everything else at its
+   normal width, so one family does both jobs. */
+h1,
+h2,
+.type-wide {
+  font-stretch: 112%;
+}
+
+/* One drop-down arrow for every browser, inside the padding rather than hard
+   against the edge. Unlayered on purpose, so it holds over a caller's px-*. */
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238c939e' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4.5 6.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.5rem center;
+  background-size: 1rem;
+  padding-right: 1.875rem;
+  text-overflow: ellipsis;
 }
 
 /* Theme changes should settle rather than snap, but only the colours. */
@@ -198,7 +242,7 @@ body.is-dragging {
 }
 
 .card-overlay {
-  transform: rotate(2deg);
+  transform: rotate(1.5deg);
   box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.55);
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { BUTTON_DANGER, BUTTON_PLAIN, DIALOG_PANEL, DIALOG_TITLE } from "./ui";
 
 /**
  * Asks before something that cannot be undone.
@@ -63,12 +64,12 @@ export function ConfirmDialog({
         onClick={busy ? undefined : onCancel}
         className="absolute inset-0 bg-black/55"
       />
-      <div className="relative w-full max-w-md space-y-3 rounded-xl border border-line bg-panel p-4 shadow-2xl shadow-black/40">
+      <div className={`max-w-md space-y-4 p-5 ${DIALOG_PANEL}`}>
         <div className="space-y-1">
-          <h2 id="confirm-heading" className="text-sm font-semibold text-danger">
+          <h2 id="confirm-heading" className={DIALOG_TITLE}>
             {title}
           </h2>
-          {subtitle ? <p className="text-xs text-ink-3">{subtitle}</p> : null}
+          {subtitle ? <p className="truncate text-sm text-ink-2">{subtitle}</p> : null}
         </div>
 
         <div id="confirm-body" className="space-y-2 text-sm text-ink-2 text-pretty">
@@ -76,7 +77,7 @@ export function ConfirmDialog({
         </div>
 
         {error ? (
-          <p role="alert" className="text-xs text-danger">
+          <p role="alert" className="text-sm text-danger">
             {error}
           </p>
         ) : null}
@@ -87,7 +88,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="rounded-md px-3 py-2 text-sm text-ink-2 transition-colors hover:bg-elevated hover:text-ink disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:py-1.5"
+            className={BUTTON_PLAIN}
           >
             Cancel
           </button>
@@ -95,7 +96,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className="rounded-md bg-danger px-3 py-2 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-wait disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 focus-visible:ring-offset-panel sm:py-1.5"
+            className={BUTTON_DANGER}
           >
             {busy ? busyLabel : confirmLabel}
           </button>

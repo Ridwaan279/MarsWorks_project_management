@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { BUTTON_DANGER, BUTTON_PLAIN, DIALOG_PANEL, DIALOG_TITLE, FIELD, LABEL } from "./ui";
 
 /**
  * Asks what is wrong before raising a flag.
@@ -54,24 +55,24 @@ export function FlagDialog({
           event.preventDefault();
           onConfirm(reason.trim() || null);
         }}
-        className="relative w-full max-w-md space-y-3 rounded-xl border border-line bg-panel p-4 shadow-2xl shadow-black/40"
+        className={`max-w-md space-y-5 p-5 ${DIALOG_PANEL}`}
       >
         <div className="space-y-1">
-          <h2 id="flag-heading" className="text-sm font-semibold text-danger">
+          <h2 id="flag-heading" className={DIALOG_TITLE}>
             Flag this task
           </h2>
-          <p className="text-xs text-ink-3">
-            <span className="font-mono" translate="no">
+          <p className="truncate text-sm text-ink-2">
+            <span className="tabular-nums" translate="no">
               {taskKey}
             </span>{" "}
-            &middot; {taskTitle}
+            {taskTitle}
           </p>
         </div>
 
         <div className="space-y-1.5">
           <label
             htmlFor="flag-reason"
-            className="block text-xs font-medium text-ink-2"
+            className={LABEL}
           >
             What needs attention?
           </label>
@@ -83,27 +84,23 @@ export function FlagDialog({
             onChange={(event) => setReason(event.target.value)}
             maxLength={500}
             placeholder="e.g. Waiting on the supplier to confirm the lead time"
-            className="w-full resize-y rounded-md border border-line bg-elevated px-2.5 py-1.5 text-sm text-ink placeholder:text-ink-3 focus:border-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className={`${FIELD} resize-y`}
           />
-          <p className="text-[11px] text-ink-3">
-            Shown with the flag on the sub-teams page. Optional, but it is the
-            part other people read.
-          </p>
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex justify-end gap-2">
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-md px-3 py-1.5 text-xs text-ink-2 transition-colors hover:bg-elevated hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className={BUTTON_PLAIN}
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="rounded-md bg-danger px-3 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className={BUTTON_DANGER}
           >
-            Raise Flag
+            Flag task
           </button>
         </div>
       </form>

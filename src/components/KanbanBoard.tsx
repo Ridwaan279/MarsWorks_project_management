@@ -41,11 +41,14 @@ import { TeamFilter } from "./TeamFilter";
 import { MemberOptions } from "./MemberOptions";
 import { NewTaskDialog } from "./NewTaskDialog";
 import { BlockDialog } from "./BlockDialog";
-import { TeamDot } from "./ui";
+import { BUTTON_ICON, BUTTON_PRIMARY, TOOLBAR_CONTROL } from "./ui";
 import { SearchBox } from "./SearchBox";
 import { taskMatcher } from "@/lib/search";
 import { initialTeamFilter } from "@/lib/team-filter";
 import { shortNames } from "@/lib/names";
+
+const LINK =
+  "rounded font-medium text-accent underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 interface BoardProps {
   tasks: TaskView[];
@@ -511,7 +514,7 @@ export function KanbanBoard({
               : t,
           ),
       );
-      setNotice(`Deleted ${deleted.key} · ${deleted.title}`);
+      setNotice(`Deleted ${deleted.key}: ${deleted.title}`);
       router.refresh();
     },
     [router],
@@ -590,12 +593,12 @@ export function KanbanBoard({
           role="group"
           data-tour="scope"
           aria-label="Which tasks to show"
-          className="flex items-center gap-0.5 rounded-md border border-line p-0.5"
+          className="flex h-9 items-center rounded-md bg-panel p-[3px]"
         >
           {(
             [
               ["CURRENT", "Current"],
-              ["ALL", "All Tasks"],
+              ["ALL", "All tasks"],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -604,10 +607,10 @@ export function KanbanBoard({
               onClick={() => setScope(value)}
               aria-pressed={scope === value}
               className={clsx(
-                "rounded px-3 py-1.5 text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                "h-full rounded px-3 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                 scope === value
-                  ? "bg-elevated text-ink"
-                  : "text-ink-3 hover:text-ink-2",
+                  ? "bg-line text-ink"
+                  : "text-ink-2 hover:text-ink",
               )}
             >
               {label}
@@ -628,7 +631,7 @@ export function KanbanBoard({
           type="button"
           onClick={() => setFiltersOpen((v) => !v)}
           aria-expanded={filtersOpen}
-          className="flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 text-xs text-ink-2 transition-colors hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:hidden"
+          className={`flex items-center gap-1.5 ${TOOLBAR_CONTROL} sm:hidden`}
         >
           Filters
           {teamFilter.length > 0 || assigneeFilter !== "ALL" ? (
@@ -642,8 +645,7 @@ export function KanbanBoard({
             filtersOpen ? "flex flex-wrap" : "hidden",
           )}
         >
-          <div data-tour="filters" className="flex items-center gap-2 text-xs text-ink-2">
-            <label htmlFor="board-team-filter">Sub-team</label>
+          <div data-tour="filters">
             <TeamFilter
               id="board-team-filter"
               teams={teams}
@@ -652,35 +654,33 @@ export function KanbanBoard({
             />
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-ink-2">
-            Assignee
             <select
+              aria-label="Assignee"
               value={assigneeFilter}
               onChange={(e) => setAssigneeFilter(e.target.value)}
-              className="rounded-md border border-line bg-panel px-2 py-1.5 text-xs text-ink focus:border-accent focus:outline-none"
+              className={`max-w-52 ${TOOLBAR_CONTROL}`}
             >
               <option value="ALL">Anyone</option>
               <option value="UNASSIGNED">Unassigned</option>
               <MemberOptions members={members} teams={teams} />
             </select>
-          </label>
         </div>
 
-        <div className="ml-auto flex items-center gap-3 text-xs text-ink-3">
+        <div className="ml-auto flex items-center gap-4 text-sm text-ink-2">
           <span className="tabular-nums" aria-live="polite">
             {matchesSearch ? (
               <>
                 {visible.length === 0 ? "No matches" : visible.length === 1 ? "1 match" : `${visible.length} matches`}
                 {hiddenByFilters > 0 ? (
                   <>
-                    {" · "}
+                    {", "}
                     <button
                       type="button"
                       onClick={() => {
                         setTeamFilter([]);
                         setAssigneeFilter("ALL");
                       }}
-                      className="rounded text-accent underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      className={LINK}
                     >
                       {hiddenByFilters} more outside your filters
                     </button>
@@ -688,29 +688,28 @@ export function KanbanBoard({
                 ) : null}
               </>
             ) : (
-              <>{visible.length} shown</>
+              <>
+                {visible.length} {visible.length === 1 ? "task" : "tasks"}
+              </>
             )}
             {hiddenByScope > 0 ? (
               <>
-                {" · "}
-                <span
-                  title="Not started yet, already finished and past, or carrying no dates at all."
-                  className="text-warning"
+                {". "}
+                <button
+                  type="button"
+                  onClick={() => setScope("ALL")}
+                  title="Not started yet, finished, or without dates"
+                  className={LINK}
                 >
-                  {hiddenByScope} outside this window
-                </span>
+                  Show {hiddenByScope} more
+                </button>
               </>
             ) : null}
           </span>
-          {teamFilter.length > 0 ? (
-            <span className="flex items-center gap-1.5">
-              {teamFilter.map((id) => (
-                <TeamDot key={id} colour={teamById.get(id)?.colour ?? "#64748b"} />
-              ))}
-              {teamFilter.length === 1
-                ? teamById.get(teamFilter[0])?.name
-                : `${teamFilter.length} teams`}
-            </span>
+          {canEdit ? (
+            <button type="button" data-tour="add" onClick={() => setCreatingIn("TODO")} className={BUTTON_PRIMARY}>
+              New task
+            </button>
           ) : null}
         </div>
       </div>
@@ -721,7 +720,7 @@ export function KanbanBoard({
         the answer to "where is everything" and the way to get there -- tapping
         one scrolls that column into view, which beats swiping blind.
       */}
-      <div className="flex gap-1.5 overflow-x-auto border-b border-line px-4 py-2 sm:hidden">
+      <div className="flex gap-0.5 overflow-x-auto border-b border-line px-2 py-1.5 sm:hidden">
         {BOARD_COLUMNS.map((column) => {
           const count = (columns.get(column.status) ?? []).length;
           return (
@@ -734,12 +733,12 @@ export function KanbanBoard({
               onClick={() => scrollToColumn(column.status)}
               aria-current={columnInView === column.status ? "true" : undefined}
               className={clsx(
-                "flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                "flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
                 columnInView === column.status
-                  ? "border-accent bg-accent-tint text-ink"
+                  ? "bg-line text-ink"
                   : count > 0
-                    ? "border-line bg-panel text-ink-2"
-                    : "border-line/60 text-ink-3",
+                    ? "text-ink-2"
+                    : "text-ink-3",
               )}
             >
               {column.label}
@@ -753,7 +752,7 @@ export function KanbanBoard({
         <p
           role="alert"
           aria-live="polite"
-          className="border-b border-danger/30 bg-danger/10 px-4 py-2 text-xs text-danger sm:px-6"
+          className="border-b border-danger/30 bg-danger/10 px-4 py-2.5 text-sm text-danger sm:px-6"
         >
           {error}
         </p>
@@ -764,7 +763,7 @@ export function KanbanBoard({
         role="status"
         className={
           notice
-            ? "border-b border-line bg-elevated px-4 py-2 text-xs text-ink-2 sm:px-6"
+            ? "border-b border-line bg-elevated px-4 py-2.5 text-sm text-ink sm:px-6"
             : "sr-only"
         }
       >
@@ -772,6 +771,9 @@ export function KanbanBoard({
       </p>
 
       <DndContext
+        // Without one, dnd-kit numbers its descriptions from a counter that the
+        // server and the browser do not share, and React warns of the mismatch.
+        id="board"
         sensors={sensors}
         collisionDetection={collisions}
         onDragStart={handleDragStart}
@@ -787,7 +789,7 @@ export function KanbanBoard({
           ref={boardRef}
           data-board-scroll
           onWheel={handleBoardWheel}
-          className="flex min-w-0 flex-1 gap-3 overflow-x-auto overscroll-x-contain px-4 py-4 sm:px-6 lg:gap-2 lg:px-4"
+          className="flex min-w-0 flex-1 gap-3 overflow-x-auto overscroll-x-contain px-4 py-4 sm:px-6 lg:gap-2"
         >
           {BOARD_COLUMNS.map((column) => (
             <BoardColumn
@@ -893,7 +895,7 @@ export function KanbanBoard({
             // New tasks land in their sub-team's To do, maybe under another
             // filter; say where, so none seems to vanish.
             const made = created.map(
-              (c) => `${c.key} "${c.title}" in ${teams.find((t) => t.id === c.teamId)?.name ?? "its sub-team"}'s To do`,
+              (c) => `${c.key} "${c.title}" in To do, under ${teams.find((t) => t.id === c.teamId)?.name ?? "its sub-team"}`,
             );
             setNotice(
               `Blocked ${blocked?.key ?? "the task"}.` +
@@ -998,23 +1000,22 @@ function BoardColumn({
         // 1280-1440px screen In review was sliced in half and Done was off
         // the edge entirely. From lg up the columns share the width instead,
         // which fits all six from 1280px; below 200px each they scroll.
-        "flex w-[86vw] shrink-0 flex-col rounded-xl border transition-colors sm:w-[290px] lg:w-auto lg:min-w-[200px] lg:max-w-[360px] lg:flex-1 lg:basis-0",
-        isOver ? "border-accent/50 bg-elevated/60" : "border-line bg-panel/60",
+        "flex w-[86vw] shrink-0 flex-col rounded-xl transition-colors sm:w-[290px] lg:w-auto lg:min-w-[200px] lg:max-w-[360px] lg:flex-1 lg:basis-0",
+        isOver ? "bg-elevated" : "bg-surface",
       )}
     >
-      <header className="flex items-center justify-between gap-2 px-3 py-2.5">
-        <h2 className="flex items-center gap-2 text-xs font-semibold tracking-wide text-ink-2 uppercase">
+      {/* A fixed height: Blocked has no add button, and its heading must still
+          line up with the others. */}
+      <header className="flex h-12 shrink-0 items-center justify-between gap-2 pr-1.5 pl-3.5">
+        <h2 className="text-[15px] font-bold">
           {label}
-          <span className="rounded bg-elevated px-1.5 py-0.5 text-[10px] tabular-nums text-ink-3">
-            {tasks.length}
-          </span>
+          <span className="ml-2 font-medium text-ink-3 tabular-nums">{tasks.length}</span>
         </h2>
         {onAdd ? <button
           type="button"
           onClick={onAdd}
-          data-tour={status === "BACKLOG" ? "add" : undefined}
           aria-label={`Add a task to ${label}`}
-          className="rounded p-1.5 text-ink-3 transition-colors hover:bg-elevated hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className={BUTTON_ICON}
         >
           <svg viewBox="0 0 16 16" className="h-4 w-4" fill="currentColor" aria-hidden>
             <path d="M8 3a.75.75 0 0 1 .75.75v3.5h3.5a.75.75 0 0 1 0 1.5h-3.5v3.5a.75.75 0 0 1-1.5 0v-3.5h-3.5a.75.75 0 0 1 0-1.5h3.5v-3.5A.75.75 0 0 1 8 3Z" />
@@ -1027,7 +1028,7 @@ function BoardColumn({
         data-column-scroll
         // pt-2: room for the glow on a first card that is yours, which this
         // scroll box would otherwise clip.
-        className="overscroll-y-contain-safe flex-1 overflow-y-auto px-2 pt-2 pb-2"
+        className="overscroll-y-contain-safe flex-1 overflow-y-auto px-2 pt-1 pb-2"
       >
         <SortableContext
           items={tasks.map((t) => t.id)}
@@ -1055,8 +1056,8 @@ function BoardColumn({
           </ul>
         </SortableContext>
         {tasks.length === 0 ? (
-          <p className="px-2 py-6 text-center text-xs text-ink-3">
-            {canEdit ? "Drop a card here" : "No tasks in this column"}
+          <p className="px-1.5 py-2 text-sm text-ink-3">
+            {canEdit ? "Nothing here. Drag a card in." : "Nothing here."}
           </p>
         ) : null}
       </div>

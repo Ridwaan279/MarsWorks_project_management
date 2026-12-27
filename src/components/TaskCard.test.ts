@@ -32,38 +32,36 @@ describe("task priority and no-spare-time badges", () => {
   it("shows Critical priority for a task with spare time", () => {
     expect(offPath.isCritical).toBe(false);
     const html = render({ priority: "CRITICAL" }, offPath);
-    expect(html).toContain('title="Critical priority"');
-    expect(html).toMatch(/>\s*Critical\s*</);
+    expect(html).toContain('>Critical priority<');
     expect(html).not.toContain("No spare time");
   });
 
   it.each(["LOW", "MEDIUM", "HIGH"] as const)("does not label a %s-priority task Critical when it has no spare time", (priority) => {
     expect(onPath.isCritical).toBe(true);
     const html = render({ priority }, onPath);
-    expect(html).not.toContain('title="Critical priority"');
-    expect(html).not.toMatch(/>\s*Critical\s*</);
+    expect(html).not.toContain('>Critical priority<');
     expect(html).toMatch(/>\s*No spare time\s*</);
   });
 
   it("can show both meanings when a Critical-priority task also has no spare time", () => {
     const html = render({ priority: "CRITICAL" }, onPath);
-    expect(html).toContain('title="Critical priority"');
+    expect(html).toContain('>Critical priority<');
     expect(html).toMatch(/>\s*No spare time\s*</);
   });
 
   it("updates the priority badge when a saved priority changes in either direction", () => {
-    expect(render({ priority: "HIGH" }, offPath)).not.toContain('title="Critical priority"');
-    expect(render({ priority: "CRITICAL" }, offPath)).toContain('title="Critical priority"');
-    expect(render({ priority: "LOW" }, offPath)).not.toContain('title="Critical priority"');
+    expect(render({ priority: "HIGH" }, offPath)).not.toContain('>Critical priority<');
+    expect(render({ priority: "CRITICAL" }, offPath)).toContain('>Critical priority<');
+    expect(render({ priority: "LOW" }, offPath)).not.toContain('>Critical priority<');
   });
 
   it("does not require schedule data to show a selected Critical priority", () => {
-    expect(render({ priority: "CRITICAL" })).toContain('title="Critical priority"');
+    expect(render({ priority: "CRITICAL" })).toContain('>Critical priority<');
   });
 
   it("keeps a completed task's selected priority while hiding its no-spare-time badge", () => {
     const html = render({ priority: "CRITICAL", status: "DONE" }, onPath);
-    expect(html).toContain('title="Critical priority"');
+    expect(html).toContain('>Critical priority<');
     expect(html).not.toMatch(/>\s*No spare time\s*</);
   });
 });

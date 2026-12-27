@@ -65,8 +65,8 @@ export function NavLinks() {
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
           aria-haspopup="menu"
-          aria-label={`Menu — currently on ${current.label}`}
-          className="flex items-center gap-1.5 rounded-md bg-elevated px-2.5 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-panel focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          aria-label={`Menu, currently on ${current.label}`}
+          className="flex items-center h-9 gap-2 rounded-md bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-panel focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0" aria-hidden>
             <path
@@ -82,7 +82,7 @@ export function NavLinks() {
         {open ? (
           <nav
             aria-label="Main"
-            className="absolute top-full left-0 z-50 mt-2 w-52 overflow-hidden rounded-xl border border-line bg-panel py-1 shadow-xl shadow-black/30"
+            className="absolute top-full left-0 z-50 mt-2 w-52 overflow-hidden rounded-xl border border-line-strong bg-panel shadow-xl shadow-black/30"
           >
             {LINKS.map((link) => {
               const active = isActive(link.href, pathname);
@@ -92,20 +92,13 @@ export function NavLinks() {
                   href={link.href}
                   aria-current={active ? "page" : undefined}
                   className={clsx(
-                    "flex items-center gap-2 px-3 py-2.5 text-sm transition-colors",
+                    "flex min-h-11 items-center px-3.5 text-[15px] transition-colors",
                     "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent",
                     active
-                      ? "bg-elevated font-medium text-ink"
+                      ? "bg-elevated font-semibold text-ink"
                       : "text-ink-2 hover:bg-elevated hover:text-ink",
                   )}
                 >
-                  <span
-                    aria-hidden
-                    className={clsx(
-                      "h-4 w-0.5 shrink-0 rounded-full",
-                      active ? "bg-accent" : "bg-transparent",
-                    )}
-                  />
                   {link.label}
                 </Link>
               );
@@ -114,11 +107,9 @@ export function NavLinks() {
         ) : null}
       </div>
 
-      {/* Tablet and up: the tabs, unchanged. */}
-      <nav
-        aria-label="Main"
-        className="-mx-1 hidden min-w-0 items-center gap-0.5 overflow-x-auto px-1 sm:flex sm:gap-1"
-      >
+      {/* Tablet and up: tabs, the current one underlined on the header's own
+          bottom edge. */}
+      <nav aria-label="Main" className="hidden min-w-0 items-stretch gap-5 self-stretch sm:flex lg:gap-7">
         {LINKS.map((link) => {
           const active = isActive(link.href, pathname);
           return (
@@ -127,11 +118,9 @@ export function NavLinks() {
               href={link.href}
               aria-current={active ? "page" : undefined}
               className={clsx(
-                "rounded-md px-2.5 py-1.5 text-sm font-medium whitespace-nowrap transition-colors sm:px-3",
-                "focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                active
-                  ? "bg-elevated text-ink shadow-[inset_0_-2px_0_0_var(--color-accent)]"
-                  : "text-ink-2 hover:bg-panel hover:text-ink",
+                "-mb-px flex items-center border-b-2 pt-0.5 text-sm font-medium whitespace-nowrap transition-colors",
+                "focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent",
+                active ? "border-accent text-ink" : "border-transparent text-ink-2 hover:text-ink",
               )}
             >
               {link.label}

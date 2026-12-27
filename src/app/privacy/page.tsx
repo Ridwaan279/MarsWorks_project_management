@@ -10,9 +10,9 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <article className="mx-auto max-w-3xl space-y-8 px-4 py-10 text-sm leading-relaxed text-ink-2 sm:px-6">
+    <article className="mx-auto max-w-2xl space-y-10 px-4 py-10 text-base leading-relaxed text-ink-2 sm:px-6">
       <header className="space-y-3">
-        <h1 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Privacy policy</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-[2.5rem] sm:leading-tight">Privacy policy</h1>
         <p>Last updated: <time dateTime="2026-10-26">26 October 2026</time></p>
         <p>
           MarsWorks Mission Control is a project management app for MarsWorks at the
@@ -22,7 +22,7 @@ export default function PrivacyPage() {
       </header>
 
       <section className="space-y-3" aria-labelledby="information">
-        <h2 id="information" className="text-lg font-semibold text-ink">Information we collect</h2>
+        <h2 id="information" className="text-xl font-bold tracking-tight text-ink">Information we collect</h2>
         <p>
           Google sign-in provides your name, university email address, Google
           account identifier and verification details in a sign-in token. The app
@@ -40,7 +40,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3" aria-labelledby="use">
-        <h2 id="use" className="text-lg font-semibold text-ink">How we use information</h2>
+        <h2 id="use" className="text-xl font-bold tracking-tight text-ink">How we use information</h2>
         <p>
           We use sign-in details to identify members, check that they use a
           University of Sheffield account and manage access. Team roles determine
@@ -52,7 +52,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3" aria-labelledby="storage">
-        <h2 id="storage" className="text-lg font-semibold text-ink">Storage and service providers</h2>
+        <h2 id="storage" className="text-xl font-bold tracking-tight text-ink">Storage and service providers</h2>
         <p>
           Account and project information is stored in our Supabase PostgreSQL
           database. Vercel hosts the app and processes requests to serve it.
@@ -69,7 +69,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3" aria-labelledby="cookies">
-        <h2 id="cookies" className="text-lg font-semibold text-ink">Cookies and browser storage</h2>
+        <h2 id="cookies" className="text-xl font-bold tracking-tight text-ink">Cookies and browser storage</h2>
         <p>
           We use a session cookie to keep you signed in for up to {SESSION_DAYS} days
           and a temporary sign-in cookie that expires after {FLOW_MINUTES} minutes.
@@ -81,7 +81,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3" aria-labelledby="retention">
-        <h2 id="retention" className="text-lg font-semibold text-ink">Retention and deletion</h2>
+        <h2 id="retention" className="text-xl font-bold tracking-tight text-ink">Retention and deletion</h2>
         <p>
           Account and project records currently remain in the database until they
           are manually removed; the app does not automatically delete them after
@@ -98,7 +98,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3" aria-labelledby="contact">
-        <h2 id="contact" className="text-lg font-semibold text-ink">Contact</h2>
+        <h2 id="contact" className="text-xl font-bold tracking-tight text-ink">Contact</h2>
         <p>
           For privacy questions or a deletion request, contact the MarsWorks Mission
           Control administrator at{" "}
