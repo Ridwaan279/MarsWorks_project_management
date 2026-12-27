@@ -9,6 +9,7 @@
 import { cookies } from "next/headers";
 import { prisma } from "../db";
 import { authSetup, SESSION_COOKIE, SESSION_DAYS } from "./config";
+import type { GuestClaims } from "./guest";
 import { canDeleteTasks, type Role } from "./roles";
 import { signToken, verifyToken, type TokenClaims } from "./token";
 
@@ -29,6 +30,8 @@ export interface Viewer {
   /** "off": sign-in not set up yet, so the site is open as before. */
   mode: "off" | "incomplete" | "on";
   guest: boolean;
+  /** A guest who signed in with Google but is not on the team list. */
+  offTeam: boolean;
   member: { id: string; name: string; email: string | null; role: Role; teamId: string | null } | null;
   /**
    * Signed in, but to an account that no longer exists -- removed from the
@@ -53,20 +56,20 @@ export async function sessionCookieValue(memberId: string, secret: string, email
 
 export async function currentViewer(): Promise<Viewer> {
   const setup = authSetup();
-  if (setup.mode !== "on") return { mode: setup.mode, guest: false, member: null, stale: false };
+  if (setup.mode !== "on") return { mode: setup.mode, guest: false, offTeam: false, member: null, stale: false };
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
-  const guest = await verifyToken(token, setup.secret, "guest");
-  if (guest) return { mode: "on", guest: true, member: null, stale: false };
+  const guest = await verifyToken<GuestClaims>(token, setup.secret, "guest");
+  if (guest) return { mode: "on", guest: true, offTeam: guest.offTeam === true, member: null, stale: false };
   const claims = await verifyToken<SessionClaims>(token, setup.secret, "session");
-  if (!claims || typeof claims.sub !== "string") return { mode: "on", guest: false, member: null, stale: false };
+  if (!claims || typeof claims.sub !== "string") return { mode: "on", guest: false, offTeam: false, member: null, stale: false };
   const select = { id: true, name: true, email: true, role: true, teamId: true } as const;
   const member =
     (await prisma.member.findUnique({ where: { id: claims.sub }, select })) ??
     (typeof claims.email === "string"
       ? await prisma.member.findFirst({ where: { email: { equals: claims.email, mode: "insensitive" } }, select })
       : null);
-  return { mode: "on", guest: false, member, stale: member === null };
+  return { mode: "on", guest: false, offTeam: false, member, stale: member === null };
 }
 
 export function mayEditProject(viewer: Viewer): boolean {

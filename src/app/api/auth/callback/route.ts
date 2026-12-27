@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { memberForSignIn } from "@/lib/auth/accounts";
 import { authSetup, callbackUrl, OAUTH_COOKIE, SESSION_COOKIE, SESSION_DAYS, siteUrl } from "@/lib/auth/config";
 import { cookieOptions, type FlowClaims } from "@/lib/auth/flow";
+import { guestCookieValue } from "@/lib/auth/guest";
 import { checkIdentity, exchangeCode } from "@/lib/auth/google";
 import { sessionCookieValue } from "@/lib/auth/session";
 import { verifyToken } from "@/lib/auth/token";
@@ -9,7 +10,8 @@ import { verifyToken } from "@/lib/auth/token";
 /**
  * Google sends people back here. Every check failing lands on the sign-in
  * page with a reason it can explain; only a university account, verified,
- * gets a session.
+ * gets in, and only someone on the team list gets a member's session. Anyone
+ * else at the university is a guest: view-only.
  */
 export async function GET(request: NextRequest) {
   const setup = authSetup();
@@ -46,7 +48,9 @@ export async function GET(request: NextRequest) {
   const response = NextResponse.redirect(siteUrl(request, flow.next));
   response.cookies.set(
     SESSION_COOKIE,
-    await sessionCookieValue(member.id, setup.secret, check.identity.email),
+    member
+      ? await sessionCookieValue(member.id, setup.secret, check.identity.email)
+      : await guestCookieValue(setup.secret, true),
     cookieOptions(request, SESSION_DAYS * 86_400),
   );
   response.cookies.set(OAUTH_COOKIE, "", cookieOptions(request, 0, "/api/auth"));

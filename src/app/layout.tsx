@@ -142,7 +142,9 @@ export default async function RootLayout({
         </header>
         {viewer.guest ? (
           <p className="border-b border-line bg-elevated px-4 py-2 text-sm text-ink-2 sm:px-6">
-            You&apos;re viewing as a guest, so you can look at everything but change nothing.
+            {viewer.offTeam
+              ? "Your account isn't on the MarsWorks team list, so you can look at everything but change nothing. If you're on the team, ask a project lead to add your email."
+              : "You're viewing as a guest, so you can look at everything but change nothing."}
           </p>
         ) : viewer.stale ? (
           <p role="status" className="border-b border-warning/40 bg-warning/10 px-4 py-2 text-sm text-ink sm:px-6">

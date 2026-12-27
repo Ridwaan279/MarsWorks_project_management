@@ -26,8 +26,8 @@ export default function PrivacyPage() {
         <p>
           Google sign-in provides your name, university email address, Google
           account identifier and verification details in a sign-in token. The app
-          uses your name and verified university email to find or create your member
-          account. It does not store your Google account identifier in the member database.
+          uses your name and verified university email to find your member account. If
+          you are not on the team list, no account is made and you can only view. It does not store your Google account identifier in the member database.
           We do not receive your Google password.
         </p>
         <p>

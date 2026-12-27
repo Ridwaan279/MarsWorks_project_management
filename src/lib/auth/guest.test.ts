@@ -48,7 +48,7 @@ describe("guest sessions", () => {
   it("identifies guests without a database lookup and refuses all write permissions", async () => {
     mocks.token = await guestCookieValue(secret);
     const viewer = await currentViewer();
-    expect(viewer).toEqual({ mode: "on", guest: true, member: null, stale: false });
+    expect(viewer).toEqual({ mode: "on", guest: true, offTeam: false, member: null, stale: false });
     expect(mayEditProject(viewer)).toBe(false);
     expect(mayDeleteTasks(viewer)).toBe(false);
     expect((await requireWriteAccess())?.status).toBe(403);

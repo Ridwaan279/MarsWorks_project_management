@@ -1,7 +1,7 @@
 # Signing in
 
-Members sign in with their University of Sheffield Google account -- the one
-ending in **@sheffield.ac.uk** -- to edit Mission Control. Anyone can choose
+Team members sign in with their University of Sheffield Google account -- the
+one ending in **@sheffield.ac.uk** -- to edit Mission Control. Anyone can choose
 **View as guest** on the login page to browse project information and member names
 across all teams, with read-only access. Guests cannot create, move, edit, flag or
 delete tasks, checklist items, links, dependencies or workstreams. Both the proxy
@@ -24,8 +24,9 @@ check that their existing Member row has the correct `teamId` and linked email.
 - **Everyone on the team list has an account already** (`prisma/members.ts`).
   Signing in finds it by their university address, which is loaded once (Part 3
   below); someone added to the list later is found by name the first time.
-- **Anyone else at the university** who signs in gets a new account, as a Team
-  Member with no sub-team. They appear in the assignee lists like anyone else.
+- **Anyone else at the university** who signs in is view-only, like a guest,
+  with a line saying to ask a project lead if they are on the team. No account
+  is made for them, and they never appear in the assignee lists.
 - **What people can do** follows the Role column of the team list:
 
   | Role | View, create, edit and move tasks | Delete tasks |
@@ -99,8 +100,8 @@ straight into the database instead:
 
 Without this, people are matched by name the first time they sign in. That
 works for most, but not where the team list and the university disagree --
-"Matt" and "Matthew", say -- and someone not matched gets a new Team Member
-account instead of their own (and loses a lead's delete rights).
+"Matt" and "Matthew", say -- and someone not matched is view-only until their
+address is added.
 
 ## Day to day
 

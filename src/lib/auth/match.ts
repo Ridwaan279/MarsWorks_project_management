@@ -8,7 +8,7 @@
  * the whole name, or the first name among Google's given names and the
  * surname as Google's family name -- "Ridwaan Joomun" is the university's
  * "Mohammad Ridwaan Joomun". Only a single, unclaimed match counts; anything
- * else makes a new account, which a lead can see and sort out.
+ * else leaves them view-only until a lead adds their address.
  */
 import { normaliseName } from "../owners";
 import type { Identity } from "./google";
