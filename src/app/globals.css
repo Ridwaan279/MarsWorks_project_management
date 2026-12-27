@@ -318,6 +318,22 @@ button:not(:disabled):active {
     radial-gradient(48% 42% at 50% 37%, rgb(190 92 44 / 0.22), transparent),
     var(--stage);
   --stage: #0a0a0c;
+  container-type: size;
+}
+
+/* The still picture of the rover, placed where the 3D one will be. The same
+   sum as frameIn and POSTER in components/rover/framing.ts; --unit is a metre. */
+.rover-poster {
+  --unit: min(50cqw / 1.12, 50cqh / 0.98);
+  position: absolute;
+  left: 50%;
+  top: calc(50cqh - var(--unit) + min((50cqh - 0.98 * var(--unit)) * 0.35, 0.43 * var(--unit)));
+  width: calc(4.8 * var(--unit));
+  height: calc(2.4 * var(--unit));
+  max-width: none;
+  transform: translateX(-50%);
+  /* A very tall screen shows below the picture; it ends softly there. */
+  mask-image: linear-gradient(to top, transparent, #000 14%);
 }
 
 /* The foreground falls into shadow. */

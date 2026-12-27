@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { frameIn, type Frame } from "./framing";
 import { buildRover } from "./model";
 
 /** The mean and spread of the three circles the wheels run along. */
@@ -9,6 +10,10 @@ const TRACKS = [
 const GROUND_RADIUS = 3.4;
 /** Radians a second: a full turn in about half a minute. */
 const TURN_SPEED = 0.2;
+/** How far the camera stands from the rover, once it has moved in. */
+const DISTANCE = 5;
+/** How much further back it starts. */
+const OPENING = 1.1;
 
 /** Repeatable noise, so the ground is the same ground on every visit. */
 function random(seed: number) {
@@ -237,8 +242,16 @@ function lampBeam() {
 /**
  * Draws the turning rover into `host`, and returns a function that stops it
  * and frees everything. `onReady` runs once the first frame is on screen.
+ *
+ * That first frame is also the picture in rover-poster.webp, which the page
+ * shows while this loads. Change anything it shows (the rover, the ground, the
+ * light, the opening pose) and the picture has to be made again: see
+ * scripts/rover-poster.mjs.
  */
-export function startRover(host: HTMLElement, { still, onReady }: { still: boolean; onReady: () => void }): () => void {
+export function startRover(
+  host: HTMLElement,
+  { still, onReady, frame: frameFor = frameIn }: { still: boolean; onReady: () => void; frame?: (w: number, h: number) => Frame },
+): () => void {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -298,24 +311,24 @@ export function startRover(host: HTMLElement, { still, onReady }: { still: boole
   scene.add(dust);
 
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 30);
-  const aim = new THREE.Vector3();
-  let distance = 5;
+  const aim = new THREE.Vector3(0, 0.62, 0);
   function fit() {
     const { clientWidth: w, clientHeight: h } = host;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
+    // The camera never moves to suit the shape of the page; it only sees more
+    // or less around the same view. That is what lets a flat picture stand in
+    // for it exactly, at any size.
+    const { unit, drop } = frameFor(w, h);
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(h / 2 / unit / (DISTANCE * OPENING)));
     camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    // Wide enough for the arm at full reach, tall enough for the aerial.
-    const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    distance = Math.max(1.12 / (half * camera.aspect), 0.98 / half);
-    // Low in the frame, leaving the emblem room above.
-    aim.set(0, Math.min(0.62 + Math.max(0, distance * half - 0.98) * 0.35, 1.05), 0);
+    camera.setViewOffset(w, h, 0, -drop, w, h);
   }
 
   // Opens on its face, turned into the sun.
   let heading = 3.7;
-  let spin = still ? 0 : TURN_SPEED;
+  // Starts from rest, so it takes over from the picture without a jolt.
+  let spin = 0;
   let dragging = false;
   let lastX = 0;
   const look = { x: 0, y: 0 };
@@ -334,9 +347,9 @@ export function startRover(host: HTMLElement, { still, onReady }: { still: boole
     look.y += (lookTo.y - look.y) * ease;
     rover.setHeading(heading);
     rover.pose(time, look);
-    // Opens a little further back and higher, and comes to rest.
-    const arrive = still ? 1 : 1 - (1 - Math.min(1, time / 3.2)) ** 4;
-    const far = distance * (1.16 - 0.16 * arrive);
+    // Opens a little further back and higher, and moves in.
+    const arrive = still ? 0 : THREE.MathUtils.smootherstep(time, 0, 4.5);
+    const far = DISTANCE * (OPENING - (OPENING - 1) * arrive);
     const lift = 0.17 + (1 - arrive) * 0.14 - look.y * 0.02;
     camera.position.set(aim.x + look.x * 0.16, aim.y + far * Math.sin(lift), far * Math.cos(lift));
     camera.lookAt(aim);
@@ -349,6 +362,7 @@ export function startRover(host: HTMLElement, { still, onReady }: { still: boole
   let last = 0;
   let slow = 0;
   let visible = true;
+  let ready = false;
   function tick(now: number) {
     frame = requestAnimationFrame(tick);
     const gap = last ? now - last : 16;
@@ -364,7 +378,7 @@ export function startRover(host: HTMLElement, { still, onReady }: { still: boole
     }
   }
   function run() {
-    const want = visible && !document.hidden && !still;
+    const want = ready && visible && !document.hidden && !still;
     if (want && !frame) {
       last = 0;
       frame = requestAnimationFrame(tick);
@@ -408,7 +422,7 @@ export function startRover(host: HTMLElement, { still, onReady }: { still: boole
   document.addEventListener("visibilitychange", run, on);
   const resized = new ResizeObserver(() => {
     fit();
-    if (!frame) draw(0);
+    if (ready && !frame) draw(0);
   });
   resized.observe(host);
   const seen = new IntersectionObserver(([entry]) => {
@@ -418,9 +432,15 @@ export function startRover(host: HTMLElement, { still, onReady }: { still: boole
   seen.observe(host);
 
   fit();
-  draw(0);
-  onReady();
-  run();
+  // Shaders are built in the background, so the page stays responsive.
+  const begin = () => {
+    if (stop.signal.aborted) return;
+    ready = true;
+    draw(0);
+    onReady();
+    run();
+  };
+  renderer.compileAsync(scene, camera).then(begin, begin);
 
   return () => {
     stop.abort();
