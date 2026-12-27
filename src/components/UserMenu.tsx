@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Avatar } from "./ui";
 import { BuiltBy } from "./BuiltBy";
+import { WebsiteLink } from "./WebsiteLink";
 
 /**
  * Who is signed in, and the way out. A native <details> so it opens without
@@ -37,7 +38,8 @@ export function UserMenu({ name, role, email }: { name: string; role: string; em
             Sign out
           </button>
         </form>
-        <div className="border-t border-line px-4 py-3">
+        <div className="flex flex-col items-start gap-3 border-t border-line px-4 py-3">
+          <WebsiteLink />
           <BuiltBy />
         </div>
       </div>

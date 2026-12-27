@@ -8,6 +8,7 @@ import { NavLinks } from "@/components/NavLinks";
 import { HelpButton } from "@/components/HelpButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { UserMenu } from "@/components/UserMenu";
+import { WebsiteLink } from "@/components/WebsiteLink";
 import { currentViewer } from "@/lib/auth/session";
 import { alertsFor, NO_ALERTS } from "@/lib/alerts";
 import { AlertsButton, AlertsDialog } from "@/components/Alerts";
@@ -109,7 +110,12 @@ export default async function RootLayout({
             </Link>
             {inside ? <NavLinks /> : null}
             <div className="ml-auto flex shrink-0 items-center gap-1">
-              {/* The narrowest phones have no room; there it is in the account menu. */}
+              {/* Where there is no room for these, they are in the account menu. */}
+              {inside ? (
+                <div className="hidden lg:block">
+                  <WebsiteLink compact className="h-9 px-2" />
+                </div>
+              ) : null}
               {inside ? (
                 <div className="hidden min-[380px]:block lg:mr-1">
                   <BuiltBy compact className="h-9 px-2" />

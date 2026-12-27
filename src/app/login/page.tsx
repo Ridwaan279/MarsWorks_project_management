@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ALLOWED_DOMAIN, authSetup, safeNext } from "@/lib/auth/config";
 import { currentViewer } from "@/lib/auth/session";
 import { BuiltBy } from "@/components/BuiltBy";
+import { WebsiteLink } from "@/components/WebsiteLink";
 import { RoverStage } from "@/components/rover/RoverStage";
 
 export const dynamic = "force-dynamic";
@@ -78,6 +79,7 @@ export default async function LoginPage({
         </div>
 
         <footer className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-ink-2">
+          <WebsiteLink />
           <BuiltBy />
           <Link href="/privacy" className="rounded underline-offset-4 hover:text-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
             Privacy policy
