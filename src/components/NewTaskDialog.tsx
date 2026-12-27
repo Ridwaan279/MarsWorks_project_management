@@ -10,6 +10,7 @@ import {
   type TaskStatus,
 } from "@/lib/domain";
 import type { MemberView, MilestoneView, TeamView, WorkstreamView } from "@/lib/project";
+import type { TaskPrefill } from "@/lib/tasks/prefill";
 import { projectDateString } from "@/lib/clock";
 import { AssigneePicker } from "./AssigneePicker";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
@@ -32,6 +33,8 @@ interface Props {
   milestones: MilestoneView[];
   workstreams: WorkstreamView[];
   defaultTeamId?: string;
+  /** What a new-task link asked for, to start from. */
+  prefill?: TaskPrefill | null;
   onClose: () => void;
   /** Lets the board adopt a workstream created from inside this dialog. */
   onWorkstreamCreated: (workstream: WorkstreamView) => void;
@@ -64,27 +67,28 @@ export function NewTaskDialog({
   milestones,
   workstreams,
   defaultTeamId,
+  prefill,
   onClose,
   onCreated,
   onWorkstreamCreated,
 }: Props) {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [teamId, setTeamId] = useState(defaultTeamId ?? teams[0]?.id ?? "");
-  const [assigneeIds, setAssigneeIds] = useState<string[]>([]);
+  const [title, setTitle] = useState(prefill?.title ?? "");
+  const [description, setDescription] = useState(prefill?.description ?? "");
+  const [teamId, setTeamId] = useState(prefill?.teamId ?? defaultTeamId ?? teams[0]?.id ?? "");
+  const [assigneeIds, setAssigneeIds] = useState<string[]>(prefill?.assigneeIds ?? []);
   const [ownerLabel, setOwnerLabel] = useState("");
   const [milestoneId, setMilestoneId] = useState("");
   const [workstreamId, setWorkstreamId] = useState("");
-  const [priority, setPriority] = useState<TaskPriority>("MEDIUM");
+  const [priority, setPriority] = useState<TaskPriority>(prefill?.priority ?? "MEDIUM");
   const [taskStatus, setTaskStatus] = useState<TaskStatus>(status);
   // Dated by default: an undated task cannot be forecast, cannot be late and
   // does not appear on the board's Current view, which makes it look lost.
-  const [plannedStart, setPlannedStart] = useState(today());
-  const [plannedEnd, setPlannedEnd] = useState("");
+  const [plannedStart, setPlannedStart] = useState(prefill?.plannedStart ?? today());
+  const [plannedEnd, setPlannedEnd] = useState(prefill?.plannedEnd ?? "");
   const [notes, setNotes] = useState("");
-  const [subtasks, setSubtasks] = useState<string[]>([]);
+  const [subtasks, setSubtasks] = useState<string[]>(prefill?.subtasks ?? []);
   const [subtaskTitle, setSubtaskTitle] = useState("");
-  const [links, setLinks] = useState<{ label: string; url: string }[]>([]);
+  const [links, setLinks] = useState<{ label: string; url: string }[]>(prefill?.links ?? []);
   const [linkUrl, setLinkUrl] = useState("");
   const [linkLabel, setLinkLabel] = useState("");
   const [saving, setSaving] = useState(false);
@@ -230,6 +234,16 @@ export function NewTaskDialog({
         </header>
 
         <div className="selectable overscroll-none-safe min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5">
+          {prefill ? (
+            <div role="status" className="space-y-1 rounded-md bg-panel px-3 py-2.5 text-sm text-ink-2">
+              <p>Filled in from a link. Nothing is saved until you create it, so check the people and dates first.</p>
+              {prefill.unclear.map((line) => (
+                <p key={line} className="font-medium text-warning">
+                  {line}
+                </p>
+              ))}
+            </div>
+          ) : null}
           <div className="space-y-1.5">
             <label className={LABEL} htmlFor="new-title">
               Title

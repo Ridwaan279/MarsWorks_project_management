@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
     state: randomToken(),
     nonce: randomToken(),
     verifier: randomToken(48),
-    next: safeNext(request.nextUrl.searchParams.get("next")),
+    next: carried(safeNext(request.nextUrl.searchParams.get("next"))),
     exp: Math.floor(Date.now() / 1000) + FLOW_MINUTES * 60,
   };
   const response = NextResponse.redirect(
@@ -32,4 +32,12 @@ export async function GET(request: NextRequest) {
     cookieOptions(request, FLOW_MINUTES * 60, "/api/auth"),
   );
   return response;
+}
+
+/**
+ * Browsers drop a cookie over 4 KB, which would fail the whole sign-in, and a
+ * new-task link can be long. Past what fits, land on the page without the rest.
+ */
+function carried(next: string): string {
+  return next.length > 2400 ? next.split("?")[0].slice(0, 2400) : next;
 }

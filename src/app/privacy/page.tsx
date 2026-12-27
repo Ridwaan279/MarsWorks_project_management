@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { IDLE_DAYS } from "@/lib/ai/connection";
+import { REQUEST_MINUTES } from "@/lib/ai/request";
 import { FLOW_MINUTES } from "@/lib/auth/flow";
 import { SESSION_DAYS } from "@/lib/auth/config";
 
@@ -13,7 +15,7 @@ export default function PrivacyPage() {
     <article className="mx-auto max-w-2xl space-y-10 px-4 py-10 text-base leading-relaxed text-ink-2 sm:px-6">
       <header className="space-y-3">
         <h1 className="text-3xl font-bold tracking-tight text-ink sm:text-[2.5rem] sm:leading-tight">Privacy policy</h1>
-        <p>Last updated: <time dateTime="2026-10-26">26 October 2026</time></p>
+        <p>Last updated: <time dateTime="2026-12-27">27 December 2026</time></p>
         <p>
           MarsWorks Mission Control is a project management app for MarsWorks at the
           University of Sheffield. This policy explains how we handle personal
@@ -68,6 +70,23 @@ export default function PrivacyPage() {
         </p>
       </section>
 
+      <section className="space-y-3" aria-labelledby="ai">
+        <h2 id="ai" className="text-xl font-bold tracking-tight text-ink">AI apps</h2>
+        <p>
+          A member can choose to connect an AI app, such as Claude, ChatGPT or Gemini, to
+          their account. The app can then read project information, including member names
+          and task details but not email addresses, and add or correct tasks as that member.
+          What it reads is sent to the company that runs it and handled under that
+          company&apos;s own terms. We record which app is connected, when, and when it was
+          last used. We do not see the conversation.
+        </p>
+        <p>
+          Nothing is connected unless a member allows it. It ends when they disconnect it on
+          the Add tasks with AI page, when it has not been used for {IDLE_DAYS} days, or when
+          they are removed from the team list.
+        </p>
+      </section>
+
       <section className="space-y-3" aria-labelledby="cookies">
         <h2 id="cookies" className="text-xl font-bold tracking-tight text-ink">Cookies and browser storage</h2>
         <p>
@@ -75,6 +94,7 @@ export default function PrivacyPage() {
           and a temporary sign-in cookie that expires after {FLOW_MINUTES} minutes.
           Guest access also uses a cookie lasting up to {SESSION_DAYS} days, without
           creating a member account or requiring Google sign-in.
+          Connecting an AI app uses a temporary cookie that expires after {REQUEST_MINUTES} minutes.
           Signing out clears the session cookie from your browser. Your light or dark
           theme preference is saved in your browser&apos;s local storage.
         </p>

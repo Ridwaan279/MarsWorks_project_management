@@ -4,8 +4,9 @@ import { verifyToken } from "@/lib/auth/token";
 
 /**
  * The front door. Every page and API route needs a valid session cookie,
- * except signing in itself, the privacy policy, the health check, and the
- * Google Sheets sync -- which Google's servers call, and which checks its own secret.
+ * except signing in itself, the privacy policy, the health check, the Google
+ * Sheets sync -- which Google's servers call, and which checks its own secret
+ * -- and the AI connection, which checks its own keys.
  *
  * Only the cookie's signature and expiry are checked here, as Next.js
  * advises for a proxy; who someone is and what they may do is checked again
@@ -17,6 +18,13 @@ const OPEN = [
   /^\/api\/auth\//,
   /^\/api\/sheets\/sync$/,
   /^\/api\/health$/,
+  // Connecting an AI app: called by the app's own servers, which have no
+  // session. Each checks what it is given; see docs/ai-connections.md. The
+  // consent page sends anyone not signed in to sign in.
+  /^\/\.well-known\//,
+  /^\/connect\/(authorize|allow)$/,
+  /^\/api\/connect\/(register|token)$/,
+  /^\/api\/mcp$/,
 ];
 
 export async function proxy(request: NextRequest) {

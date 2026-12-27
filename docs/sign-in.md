@@ -109,7 +109,8 @@ list. Names are never used to work out who someone is.
   their university address in Supabase (**Table Editor > Member**, their row,
   `email`). Until then they are view-only.
 - **Someone leaves**: clear their `email` in Supabase to make them view-only the
-  next time they sign in. A session they already have lasts up to 30 days.
+  next time they sign in. A session they already have lasts up to 30 days; any AI
+  app they connected stops at once.
 - **Signing out**: click your initials, top right.
 - **A session lasts 30 days**, then Google is asked again.
 
@@ -131,8 +132,9 @@ list. Names are never used to work out who someone is.
 ## What is protected, and how
 
 - Every page and API route needs a signed-in session, except signing in
-  itself, `/api/health`, and the Google Sheets sync, which Google's servers
-  call and which checks its own secret.
+  itself, `/api/health`, the Google Sheets sync, which Google's servers call and
+  which checks its own secret, and the AI connection, which checks its own keys
+  ([ai-connections.md](ai-connections.md)).
 - Sign-in uses Google's OpenID Connect flow with PKCE, a state value and a
   nonce. Only a verified address at `sheffield.ac.uk`, on an account the
   university manages, is accepted: a personal Google account that merely uses a

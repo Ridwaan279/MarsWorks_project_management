@@ -88,6 +88,7 @@ model Member {
   /// Tasks this member moved to Blocked, still blocked.
   blockedTasks  Task[] @relation("TaskBlockedBy")
   notifications Notification[]
+  aiConnections AiConnection[]
 
   @@index([teamId])
 }
@@ -351,4 +352,29 @@ model Notification {
   task   Task?  @relation(fields: [taskId], references: [id], onDelete: Cascade)
 
   @@index([memberId, seenAt])
+}
+
+/// An AI app (Claude, ChatGPT, Gemini) one member has allowed to use the site
+/// as them; see docs/ai-connections.md. Holds no tokens: those are signed, and
+/// name this row, so deleting it cuts the app off at once.
+model AiConnection {
+  id           String    @id @default(cuid())
+  memberId     String
+  /// What it is called on the site: "Claude", "ChatGPT", "Gemini"...
+  app          String
+  /// Fingerprint of the OAuth client it was made for.
+  clientHash   String
+  /// Which refresh token is current. Each is used once; an old one coming
+  /// back means it was copied, and ends the connection.
+  rotation     Int       @default(0)
+  rotatedAt    DateTime?
+  /// When the app finished connecting. Null between Allow and that.
+  connectedAt  DateTime?
+  lastUsedAt   DateTime?
+  expiresAt    DateTime
+  createdAt    DateTime  @default(now())
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId])
 }

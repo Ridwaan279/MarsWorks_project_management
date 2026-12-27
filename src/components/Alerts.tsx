@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { PRIORITY_LABEL } from "@/lib/domain";
 import type { Alerts as AlertsData } from "@/lib/alerts";
 import { BUTTON_ICON, BUTTON_PRIMARY, PRIORITY_COLOUR } from "./ui";
@@ -19,6 +20,8 @@ const COUNT_EVENT = "mw:alerts-count";
  * not yet dismissed. The bell in the header opens it any time.
  */
 export function AlertsDialog({ alerts, memberId }: { alerts: AlertsData; memberId: string }) {
+  // Connecting an AI app is a question of its own; this can wait a page.
+  const busy = usePathname() === "/connect/allow";
   const [open, setOpen] = useState(false);
   const [notices, setNotices] = useState(alerts.notices);
   const { blockers } = alerts;
@@ -75,7 +78,7 @@ export function AlertsDialog({ alerts, memberId }: { alerts: AlertsData; memberI
     }
   }
 
-  if (!open || (blockers.length === 0 && notices.length === 0)) return null;
+  if (busy || !open || (blockers.length === 0 && notices.length === 0)) return null;
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="alerts-heading" className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4">

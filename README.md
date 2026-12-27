@@ -134,6 +134,13 @@ The numbers are constants in `src/lib/schedule.ts`; the Sub-teams page explains
 the same rules from them. The ARC'27 deadlines come from section 2.3.1 of the
 manual and were set by `scripts/arc-calendar.ts`.
 
+## Adding tasks with AI
+
+Members can connect Claude, ChatGPT or Gemini to add tasks as themselves, or use
+any AI app to write a link that opens the New task dialog filled in. The steps
+are on the site under **Add tasks with AI** in the account menu; how it works is
+in [docs/ai-connections.md](docs/ai-connections.md).
+
 ## Architecture
 
 The Postgres database is the **single source of truth**. GitHub Projects and
@@ -147,6 +154,7 @@ recognised and dropped instead of looping forever.
 ```
 src/lib/schedule.ts   Critical-path engine. Pure functions, no DB, no clock.
 src/lib/project.ts    Loads a project snapshot and runs it through the engine.
+src/lib/ai/           The AI connection: sign-in, keys and tools.
 src/lib/db.ts         Prisma client (Postgres via the pg driver adapter).
 src/app/              Next.js App Router pages and API routes.
 src/components/       Board, timeline, drawer, impact simulator.

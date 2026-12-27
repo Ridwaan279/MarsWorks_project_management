@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Avatar } from "./ui";
 import { BuiltBy } from "./BuiltBy";
 
@@ -22,6 +23,12 @@ export function UserMenu({ name, role, email }: { name: string; role: string; em
           <p className="text-sm text-ink-2">{role}</p>
           {email ? <p className="truncate text-sm text-ink-3">{email}</p> : null}
         </div>
+        <Link
+          href="/connect"
+          className="block border-b border-line px-4 py-2.5 text-sm text-ink-2 transition-colors hover:bg-elevated hover:text-ink focus:outline-none focus-visible:bg-elevated"
+        >
+          Add tasks with AI
+        </Link>
         <form action="/api/auth/logout" method="post">
           <button
             type="submit"

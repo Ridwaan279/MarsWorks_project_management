@@ -79,6 +79,11 @@ export async function verifyToken<T extends TokenClaims>(
   return claims;
 }
 
+/** A keyed fingerprint of some text, which only this site can make. */
+export async function fingerprint(text: string, secret: string): Promise<string> {
+  return toBase64Url(new Uint8Array(await crypto.subtle.sign("HMAC", await hmacKey(secret), encoder.encode(text))));
+}
+
 /** URL-safe random text, for OAuth state, nonces and PKCE verifiers. */
 export function randomToken(bytes = 32): string {
   return toBase64Url(crypto.getRandomValues(new Uint8Array(bytes)));

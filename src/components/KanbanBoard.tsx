@@ -40,6 +40,7 @@ import { MoveSheet } from "./MoveSheet";
 import { TeamFilter } from "./TeamFilter";
 import { MemberOptions } from "./MemberOptions";
 import { NewTaskDialog } from "./NewTaskDialog";
+import type { TaskPrefill } from "@/lib/tasks/prefill";
 import { BlockDialog } from "./BlockDialog";
 import { BUTTON_ICON, BUTTON_PRIMARY, TOOLBAR_CONTROL } from "./ui";
 import { SearchBox } from "./SearchBox";
@@ -63,6 +64,8 @@ interface BoardProps {
   asOf: string;
   initialTaskId?: string;
   initialTeamId?: string;
+  /** A new task to start on, from a link; see src/lib/tasks/prefill.ts. */
+  initialPrefill?: TaskPrefill | null;
   /** The member signed in, whose own tasks glow. */
   viewerId?: string | null;
   canEdit: boolean;
@@ -105,6 +108,7 @@ export function KanbanBoard({
   asOf,
   initialTaskId,
   initialTeamId,
+  initialPrefill,
   viewerId,
   canEdit,
   canDelete,
@@ -138,7 +142,8 @@ export function KanbanBoard({
   const [moving, setMoving] = useState<string | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [creatingIn, setCreatingIn] = useState<TaskStatus | null>(null);
+  const [creatingIn, setCreatingIn] = useState<TaskStatus | null>(initialPrefill && canEdit ? "TODO" : null);
+  const [prefill, setPrefill] = useState(initialPrefill ?? null);
   const [scope, setScope] = useState<"CURRENT" | "ALL">("CURRENT");
   // Workstreams can be created from the new-task dialog, so this list has to
   // grow locally as well as arriving from the server.
@@ -150,12 +155,22 @@ export function KanbanBoard({
   }
   const [error, setError] = useState<string | null>(null);
   /** A short confirmation, e.g. after a delete; clears itself. */
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(
+    initialPrefill && !canEdit ? "That link makes a new task, which needs a team account." : null,
+  );
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(null), 6000);
     return () => clearTimeout(timer);
   }, [notice]);
+  /** Done with a new-task link: the next new task starts empty, and
+   *  reloading the page doesn't bring this one back. */
+  function closeNewTask() {
+    setCreatingIn(null);
+    if (!prefill) return;
+    setPrefill(null);
+    window.history.replaceState(null, "", "/board");
+  }
   /** Board state as it was when the current drag began, for rollback. */
   const rollbackRef = useRef<TaskView[] | null>(null);
   const boardRef = useRef<HTMLDivElement | null>(null);
@@ -931,9 +946,10 @@ export function KanbanBoard({
             )
           }
           defaultTeamId={teamFilter.length === 1 ? teamFilter[0] : teams[0]?.id}
-          onClose={() => setCreatingIn(null)}
+          prefill={prefill}
+          onClose={closeNewTask}
           onCreated={(created) => {
-            setCreatingIn(null);
+            closeNewTask();
             // A task the active filters would hide looks like a failed save.
             // Relax whichever filter is in the way so the new card is on
             // screen, rather than silently dropping it.
