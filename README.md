@@ -117,10 +117,15 @@ The logo lives at `public/marsworks-logo.png` and supplies the favicon.
 `public/mars.svg` is the same Mars and monogram as a vector, for the sign-in
 page.
 
-The rover on the sign-in page is drawn live with three.js and modelled in code:
-`src/components/rover/model.ts` is the rover, `scene.ts` the ground, light and
-camera, and `pivot.ts` the steering geometry of turning on the spot. Only that
-page downloads it, after the page itself has loaded.
+The rover on the sign-in page is drawn live with three.js and modelled in code,
+in `src/components/rover`: `team/` is the team's own rover, from its CAD, and
+`classic/` the first, six-wheeled one, kept as a backup. `kit.ts` has the parts
+they share and `scene.ts` the ground, light and camera. Only that page downloads
+it, after the page itself has loaded.
+
+To show the other rover, change `team` to `classic` (or back) in both `model.ts`
+and `pictures.ts`. After changing how one looks, remake its loading picture with
+`scripts/rover-poster.mjs`.
 
 ## Late, needs an update, behind schedule
 

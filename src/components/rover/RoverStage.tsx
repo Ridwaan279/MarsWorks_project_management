@@ -2,9 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import posterSmall from "./rover-poster-small.webp";
-import poster from "./rover-poster.webp";
-import { ROVER_PREVIEW } from "./rover-preview";
+import { poster, posterSmall, ROVER_PREVIEW } from "./pictures";
 
 /**
  * The sign-in page's picture: the emblem's Mars, and in front of it a rover

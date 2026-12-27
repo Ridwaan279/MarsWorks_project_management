@@ -2,6 +2,13 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { frameIn, HALF_HEIGHT, HALF_WIDTH, POSTER } from "./framing";
 
+describe("which rover is shown", () => {
+  it("loads behind pictures of the same one", () => {
+    const folder = (file: string) => readFileSync(`src/components/rover/${file}.ts`, "utf8").match(/from "\.\/(\w+)\//)![1];
+    expect(folder("pictures")).toBe(folder("model"));
+  });
+});
+
 describe("where the rover sits", () => {
   it("fits the whole rover in a wide space and a tall one", () => {
     expect(frameIn(2000, 980)).toEqual({ unit: 500, drop: 0 });

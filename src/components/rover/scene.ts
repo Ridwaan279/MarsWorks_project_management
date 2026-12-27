@@ -1,12 +1,8 @@
 import * as THREE from "three";
 import { frameIn, type Frame } from "./framing";
+import { softDot, type Rover } from "./kit";
 import { buildRover } from "./model";
 
-/** The mean and spread of the three circles the wheels run along. */
-const TRACKS = [
-  { radius: 0.49, half: 0.075 },
-  { radius: Math.hypot(0.53, 0.49), half: 0.1 },
-];
 const GROUND_RADIUS = 3.4;
 /** Radians a second: a full turn in about half a minute. */
 const TURN_SPEED = 0.2;
@@ -43,9 +39,9 @@ function noise(x: number, y: number) {
 const ridges = (x: number, y: number) => noise(x, y) * 0.55 + noise(x * 2.3 + 7, y * 2.3) * 0.28 + noise(x * 5.1, y * 5.1 + 3) * 0.17;
 
 /** How deep the wheels have pressed the ground at a point, 0 to 1. */
-function pressed(r: number) {
+function pressed(r: number, tracks: Rover["tracks"]) {
   let depth = 0;
-  for (const t of TRACKS) depth = Math.max(depth, 1 - THREE.MathUtils.smoothstep(Math.abs(r - t.radius), t.half * 0.82, t.half * 1.15));
+  for (const t of tracks) depth = Math.max(depth, 1 - THREE.MathUtils.smoothstep(Math.abs(r - t.radius), t.half * 0.82, t.half * 1.15));
   return depth;
 }
 
@@ -83,7 +79,7 @@ function grit() {
  * A patch of Mars: rolling dust with the wheels' own circles pressed into it,
  * tread marks and all, thinning to nothing at the edge so it needs no horizon.
  */
-function buildGround() {
+function buildGround(tracks: Rover["tracks"]) {
   const around = 720;
   const rings = 150;
   const positions: number[] = [];
@@ -101,7 +97,7 @@ function buildGround() {
       const a = (j / around) * Math.PI * 2;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
-      const track = pressed(r);
+      const track = pressed(r, tracks);
       const tread = Math.max(0, Math.sin(a * 120 + r * 26)) ** 3 * track;
       const roll = (ridges(x * 1.7 + 20, z * 1.7 + 20) - 0.5) * 0.13 * THREE.MathUtils.smoothstep(r, 0.75, 2);
       const grain = (ridges(x * 13, z * 13) - 0.5) * 0.017 * (1 - track * 0.85);
@@ -159,21 +155,6 @@ function buildRocks() {
   rocks.castShadow = true;
   rocks.receiveShadow = true;
   return rocks;
-}
-
-/** A soft round sprite, for dust and the glow of a lamp. */
-function softDot() {
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 128;
-  const c = canvas.getContext("2d")!;
-  const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
-  g.addColorStop(0, "rgba(255,255,255,1)");
-  g.addColorStop(0.18, "rgba(255,255,255,.55)");
-  g.addColorStop(0.5, "rgba(255,255,255,.12)");
-  g.addColorStop(1, "rgba(255,255,255,0)");
-  c.fillStyle = g;
-  c.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(canvas);
 }
 
 /** The studio the metal and glass reflect: dark, with one big warm soft
@@ -243,14 +224,19 @@ function lampBeam() {
  * Draws the turning rover into `host`, and returns a function that stops it
  * and frees everything. `onReady` runs once the first frame is on screen.
  *
- * That first frame is also the picture in rover-poster.webp, which the page
+ * That first frame is also the picture in poster.webp, which the page
  * shows while this loads. Change anything it shows (the rover, the ground, the
  * light, the opening pose) and the picture has to be made again: see
  * scripts/rover-poster.mjs.
  */
 export function startRover(
   host: HTMLElement,
-  { still, onReady, frame: frameFor = frameIn }: { still: boolean; onReady: () => void; frame?: (w: number, h: number) => Frame },
+  {
+    still,
+    onReady,
+    frame: frameFor = frameIn,
+    build = buildRover,
+  }: { still: boolean; onReady: () => void; frame?: (w: number, h: number) => Frame; build?: () => Rover },
 ): () => void {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -267,8 +253,8 @@ export function startRover(
   scene.environment = reflections(renderer);
   scene.environmentIntensity = 0.55;
 
-  const rover = buildRover();
-  scene.add(rover.root, buildGround(), buildRocks());
+  const rover = build();
+  scene.add(rover.root, buildGround(rover.tracks), buildRocks());
 
   // A low sun from the left, and a cool light behind to lift the outline.
   const sun = new THREE.DirectionalLight(0xffd3a6, 4.4);
@@ -284,21 +270,24 @@ export function startRover(
   scene.add(sun, rim, new THREE.HemisphereLight(0x8a93a8, 0x5a2a18, 0.3));
 
   const dot = softDot();
-  for (const side of [-1, 1]) {
+  for (const at of rover.headlamps) {
     const beam = lampBeam();
-    beam.position.set(0.49, 0.53, side * 0.135);
+    beam.position.set(...at);
     beam.rotation.z = -0.24;
     const glow = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: dot, color: 0xffdcb0, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
-    glow.position.set(0.5, 0.53, side * 0.135);
+    glow.position.set(at[0] + 0.01, at[1], at[2]);
     glow.scale.setScalar(0.17);
     rover.root.add(beam, glow);
   }
-  const headlight = new THREE.SpotLight(0xffe2bd, 14, 3, 0.5, 0.75, 1.6);
-  headlight.position.set(0.5, 0.53, 0);
-  headlight.target.position.set(1.7, 0, 0);
-  rover.root.add(headlight, headlight.target);
+  if (rover.headlamps.length > 0) {
+    const [x, y] = rover.headlamps[0];
+    const headlight = new THREE.SpotLight(0xffe2bd, 14, 3, 0.5, 0.75, 1.6);
+    headlight.position.set(x + 0.01, y, 0);
+    headlight.target.position.set(1.7, 0, 0);
+    rover.root.add(headlight, headlight.target);
+  }
 
   const next = random(5);
   const DUST = 150;

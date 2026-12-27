@@ -12,7 +12,7 @@ export interface Frame {
   drop: number;
 }
 
-/** Metres that must fit: the arm at full reach, and up to the aerial. */
+/** Metres that must fit: an arm at full reach, and the top of the aerial or stack light. */
 export const HALF_WIDTH = 1.12;
 export const HALF_HEIGHT = 0.98;
 
