@@ -309,3 +309,35 @@ button:not(:disabled):active {
     scroll-behavior: auto;
   }
 }
+
+/* The rover's stage is night on Mars in both themes: its lights and dust need
+   the dark. A low glow behind the planet, and a floor of haze. */
+.rover-stage {
+  background:
+    radial-gradient(70% 16% at 50% 60%, rgb(176 84 42 / 0.3), transparent),
+    radial-gradient(48% 42% at 50% 37%, rgb(190 92 44 / 0.22), transparent),
+    var(--stage);
+  --stage: #0a0a0c;
+}
+
+/* The foreground falls into shadow. */
+.rover-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--stage), transparent 26%);
+}
+
+/* On the dark page the stage has no edge: it fades into the form's side. */
+:root:not([data-theme="light"]) .rover-stage {
+  --stage: var(--color-bg);
+}
+@media (min-width: 48rem) {
+  :root:not([data-theme="light"]) .rover-stage::after {
+    background:
+      linear-gradient(to left, var(--stage), transparent 24%),
+      linear-gradient(to right, var(--stage), transparent 14%),
+      linear-gradient(to top, var(--stage), transparent 26%);
+  }
+}

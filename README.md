@@ -117,6 +117,11 @@ The logo lives at `public/marsworks-logo.png` and supplies the favicon.
 `public/mars.svg` is the same Mars and monogram as a vector, for the sign-in
 page.
 
+The rover on the sign-in page is drawn live with three.js and modelled in code:
+`src/components/rover/model.ts` is the rover, `scene.ts` the ground, light and
+camera, and `pivot.ts` the steering geometry of turning on the spot. Only that
+page downloads it, after the page itself has loaded.
+
 ## Architecture
 
 The Postgres database is the **single source of truth**. GitHub Projects and

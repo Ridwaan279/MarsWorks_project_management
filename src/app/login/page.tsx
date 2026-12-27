@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { ALLOWED_DOMAIN, authSetup, safeNext } from "@/lib/auth/config";
 import { currentViewer } from "@/lib/auth/session";
 import { BuiltBy } from "@/components/BuiltBy";
+import { RoverStage } from "@/components/rover/RoverStage";
 
 export const dynamic = "force-dynamic";
 
@@ -27,20 +28,10 @@ export default async function LoginPage({
   const message = params.error ? (MESSAGES[params.error] ?? MESSAGES.failed) : null;
 
   return (
-    <div className="grid min-h-[calc(100dvh-3.5rem)] overflow-hidden md:grid-cols-2">
-      {/* The emblem's own Mars and monogram, redrawn to stay sharp at any size
-          (public/mars.svg) and set larger than the page. Decorative: the
-          heading says whose site this is. */}
-      <div aria-hidden className="relative h-48 md:h-auto">
-        {/* eslint-disable-next-line @next/next/no-img-element -- an SVG, which next/image does not resize */}
-        <img
-          src="/mars.svg"
-          alt=""
-          className="absolute bottom-0 left-1/2 w-[26rem] max-w-none -translate-x-1/2 md:top-1/2 md:right-0 md:bottom-auto md:left-auto md:w-[max(44rem,54vw)] md:translate-x-0 md:-translate-y-1/2"
-        />
-      </div>
+    <div className="grid min-h-[calc(100dvh-3.5rem)] overflow-hidden md:grid-cols-[1.15fr_1fr]">
+      <RoverStage className="h-[21rem] md:h-auto" />
 
-      <div className="flex flex-col justify-between gap-12 px-6 py-10 sm:px-12 md:py-14 lg:pl-24">
+      <div className="flex flex-col justify-between gap-12 px-6 py-10 sm:px-12 md:py-14 lg:pl-20">
         <div className="my-auto w-full max-w-sm">
           <h1 className="text-[2.25rem] leading-[1.08] font-bold tracking-tight text-balance">MarsWorks Mission Control</h1>
           <p className="mt-3 text-base text-ink-2 text-pretty">

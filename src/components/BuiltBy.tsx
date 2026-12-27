@@ -13,10 +13,11 @@ export function LinkedInMark({ className }: { className?: string }) {
 }
 
 /**
- * Who built the site, linking to their LinkedIn: on the sign-in page, at the
- * foot of the overview, and in the account menu. One link at a readable size.
+ * Who built the site, linking to their LinkedIn: in the top bar, on the
+ * sign-in page, and in the account menu. `compact` is the top bar's: first
+ * name only, and just the LinkedIn mark where the bar is short of room.
  */
-export function BuiltBy({ className }: { className?: string }) {
+export function BuiltBy({ className, compact = false }: { className?: string; compact?: boolean }) {
   return (
     <a
       href={BUILDER_LINKEDIN}
@@ -29,8 +30,8 @@ export function BuiltBy({ className }: { className?: string }) {
       )}
     >
       <LinkedInMark className="h-4 w-4 shrink-0" />
-      <span>
-        Built by <span className="font-semibold text-ink">{BUILDER_NAME}</span>
+      <span className={compact ? "hidden whitespace-nowrap lg:inline" : undefined}>
+        Built by <span className="font-semibold text-ink">{compact ? BUILDER_NAME.split(" ")[0] : BUILDER_NAME}</span>
       </span>
     </a>
   );

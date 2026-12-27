@@ -3,6 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { Archivo } from "next/font/google";
 import "./globals.css";
+import { BuiltBy } from "@/components/BuiltBy";
 import { NavLinks } from "@/components/NavLinks";
 import { HelpButton } from "@/components/HelpButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -95,19 +96,25 @@ export default async function RootLayout({
                 className="h-7 w-7"
               />
               <span
-                className={`type-wide text-[15px] font-bold tracking-tight ${inside ? "hidden sm:inline" : ""}`}
+                className={`type-wide text-[15px] font-bold tracking-tight ${inside ? "hidden md:inline" : ""}`}
                 translate="no"
               >
                 MarsWorks
                 {/* The subtitle costs more than it earns on a phone, where it
                     pushes the nav links off screen. */}
-                <span className="ml-1.5 hidden font-medium text-ink-2 lg:inline">
+                <span className="ml-1.5 hidden font-medium text-ink-2 xl:inline">
                   Mission Control
                 </span>
               </span>
             </Link>
             {inside ? <NavLinks /> : null}
             <div className="ml-auto flex shrink-0 items-center gap-1">
+              {/* The narrowest phones have no room; there it is in the account menu. */}
+              {inside ? (
+                <div className="hidden min-[380px]:block lg:mr-1">
+                  <BuiltBy compact className="h-9 px-2" />
+                </div>
+              ) : null}
               <ThemeToggle />
               {viewer.member ? <AlertsButton count={alerts.blockers.length + alerts.notices.length} /> : null}
               {inside && !viewer.guest ? <HelpButton /> : null}

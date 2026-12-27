@@ -5,7 +5,6 @@ import { STATUS_LABEL } from "@/lib/domain";
 import { currentViewer } from "@/lib/auth/session";
 import { behindPlanDays } from "@/lib/schedule";
 import { EmptyState, HealthLabel, PageHeader, SectionHeading, formatDays } from "@/components/ui";
-import { BuiltBy } from "@/components/BuiltBy";
 import { SheetSyncStatus } from "@/components/SheetSyncStatus";
 import { TaskRow } from "@/components/TaskRow";
 
@@ -77,7 +76,7 @@ export default async function OverviewPage() {
         </p>
       </PageHeader>
 
-      <div className="mt-10 grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+      <div className="mt-10 grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <section>
           <div className="flex items-baseline justify-between gap-4">
             <SectionHeading>Sub-teams</SectionHeading>
@@ -89,7 +88,7 @@ export default async function OverviewPage() {
             </Link>
           </div>
 
-          <ul data-tour="teams" className="mt-3">
+          <ul data-tour="teams" className="mt-2">
             {project.teams.map((team) => {
               const health = healthByTeam.get(team.id);
               if (!health) return null;
@@ -98,23 +97,31 @@ export default async function OverviewPage() {
                 <li key={team.id}>
                   <Link
                     href={`/teams#${team.key.toLowerCase()}`}
-                    className="-mx-3 block rounded-md px-3 py-3 transition-colors hover:bg-panel focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="-mx-3 block rounded-md px-3 py-2 transition-colors hover:bg-panel focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-                      <h3 className="text-base font-semibold">{team.name}</h3>
-                      <p className="text-sm text-ink-2">
+                    <div className="flex flex-wrap items-baseline gap-x-2.5 text-sm">
+                      <h3 className="text-[15px] font-semibold">{team.name}</h3>
+                      {health.total > 0 ? (
+                        <p className="text-ink-2 tabular-nums">
+                          {health.completionPct}% done, {open} open
+                          {health.blocked > 0 ? (
+                            <span className="font-medium text-danger">, {health.blocked} blocked</span>
+                          ) : null}
+                        </p>
+                      ) : null}
+                      <p className="ml-auto text-ink-2">
                         {health.total === 0 ? (
                           "No tasks yet"
                         ) : health.worstPlanVarianceDays > 0 ? (
                           <span className="font-medium text-danger tabular-nums">
-                            {health.worstPlanVarianceDays} days behind plan
+                            {health.worstPlanVarianceDays} days behind
                           </span>
                         ) : health.undatedTasks > 0 ? (
                           <span className="font-medium text-warning tabular-nums">
                             {health.undatedTasks} without an end date
                           </span>
                         ) : health.forecastFinish ? (
-                          `On track to finish ${format(health.forecastFinish, "d MMM")}`
+                          `On track for ${format(health.forecastFinish, "d MMM")}`
                         ) : (
                           "All work complete"
                         )}
@@ -128,7 +135,7 @@ export default async function OverviewPage() {
                       aria-valuenow={health.completionPct}
                       aria-valuemin={0}
                       aria-valuemax={100}
-                      className="mt-2 h-3 overflow-hidden rounded-[3px]"
+                      className="mt-1.5 h-1.5 overflow-hidden rounded-[2px]"
                       style={{ backgroundColor: `color-mix(in srgb, ${team.colour} 20%, var(--color-bg))` }}
                     >
                       <div
@@ -136,14 +143,6 @@ export default async function OverviewPage() {
                         style={{ width: `${health.completionPct}%`, backgroundColor: team.colour }}
                       />
                     </div>
-                    {health.total > 0 ? (
-                      <p className="mt-1.5 text-sm text-ink-2 tabular-nums">
-                        {health.completionPct}% done, {open} open
-                        {health.blocked > 0 ? (
-                          <span className="font-medium text-danger">, {health.blocked} blocked</span>
-                        ) : null}
-                      </p>
-                    ) : null}
                   </Link>
                 </li>
               );
@@ -250,8 +249,7 @@ export default async function OverviewPage() {
         </div>
       </div>
 
-      <footer className="mt-16 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line pt-5 text-sm text-ink-2">
-        <BuiltBy />
+      <footer className="mt-16 flex flex-wrap items-center justify-end border-t border-line pt-5 text-sm text-ink-2">
         <Link href="/privacy" className="rounded underline-offset-4 hover:text-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
           Privacy policy
         </Link>
