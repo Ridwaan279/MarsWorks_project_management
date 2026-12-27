@@ -145,15 +145,15 @@ export function Timeline({
   viewerId,
 }: TimelineProps) {
   /*
-   * "normal" on a desktop, "compact" on a phone.
+   * "wide" on a desktop, as the team asked for; "compact" on a phone.
    *
-   * At 9px a day, a 250px-wide chart shows under four weeks, so a task that
+   * At 16px a day, a 250px-wide chart shows about two weeks, so a task that
    * runs a month has no visible end and the chart reads as a wall of bars.
    * 5px a day fits about seven weeks in the same space, which is enough to
    * see where a bar stops. Still a normal state variable, so the density
    * buttons continue to override it.
    */
-  const [zoom, setZoom] = useState<Zoom>("normal");
+  const [zoom, setZoom] = useState<Zoom>("wide");
   const [hideDone, setHideDone] = useState(true);
   const [query, setQuery] = useState("");
   // Empty means every team; see TeamFilter.
