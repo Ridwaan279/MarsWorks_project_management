@@ -21,22 +21,30 @@ export interface MemberDefinition {
   name: string;
   /** Sub-team key, as in prisma/sub-teams.ts. */
   team: string;
+  /**
+   * The sub-team they were in before. A deploy moves them out of that one into
+   * `team`; anyone in any other sub-team is left where they are. Their tasks
+   * stay in the sub-team that owns them.
+   */
+  movedFrom?: string;
   /** From the team list's Role column; Team Member when left out. */
   role?: MemberRole;
   aliases?: string[];
 }
 
 export const MEMBERS: MemberDefinition[] = [
+  // The Big 3
+  { name: "Adam Binmore", team: "BIG3", movedFrom: "OPS", role: "PROJECT_LEAD" },
+  { name: "Elouise Wilkes", team: "BIG3", movedFrom: "OPS", role: "PROJECT_LEAD" },
+  { name: "Ridwaan Joomun", team: "BIG3", movedFrom: "OPS", role: "PROJECT_LEAD" },
+
   // Operations
-  { name: "Adam Binmore", team: "OPS", role: "PROJECT_LEAD" },
   { name: "Amir J Berkowitz", team: "OPS" },
   { name: "Blaise Glennon", team: "OPS" },
-  { name: "Elouise Wilkes", team: "OPS", role: "PROJECT_LEAD" },
   { name: "Hannah Major", team: "OPS" },
   { name: "Ibrahim Samaah", team: "OPS" },
   { name: "Katie Mason", team: "OPS", role: "TEAM_LEAD" },
   { name: "Kosisochukwu Daniella Ngonadi", team: "OPS" },
-  { name: "Ridwaan Joomun", team: "OPS", role: "PROJECT_LEAD" },
   { name: "Soong Seng Hee", team: "OPS", role: "TECHNICAL_ADVISOR" },
 
   // Mechanical

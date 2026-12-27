@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialTeamFilter } from "./team-filter";
+import { defaultTeamId, initialTeamFilter } from "./team-filter";
 
 describe("default team filter", () => {
   const teams = [{ id: "mechanical" }, { id: "software" }];
@@ -11,5 +11,12 @@ describe("default team filter", () => {
     expect(initialTeamFilter(undefined, teams)).toEqual([]);
     expect(initialTeamFilter("retired", teams)).toEqual([]);
     expect(initialTeamFilter("software", [])).toEqual([]);
+  });
+  it("opens on all teams for project leads, and their own for everyone else", () => {
+    expect(defaultTeamId({ role: "PROJECT_LEAD", teamId: "big3" })).toBeUndefined();
+    expect(defaultTeamId({ role: "TEAM_LEAD", teamId: "software" })).toBe("software");
+    expect(defaultTeamId({ role: "TEAM_MEMBER", teamId: "software" })).toBe("software");
+    expect(defaultTeamId({ role: "TEAM_MEMBER", teamId: null })).toBeUndefined();
+    expect(defaultTeamId(null)).toBeUndefined();
   });
 });

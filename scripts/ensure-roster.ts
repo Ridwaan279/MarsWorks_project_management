@@ -7,11 +7,12 @@
  * appears on the site with the deploy that adds them. Run it by hand against
  * another database with `npm run db:ensure-roster`.
  *
- * It adds, with two exceptions. A member still known by a short name from the
+ * It adds, with three exceptions. A member still known by a short name from the
  * old planners ("Matt"), in the same sub-team, is given their full name ("Matt
  * Shepherd") instead of being added a second time, so the tasks already
  * assigned to them stay theirs. And a sub-team listed as retired is deleted,
- * but only while it has no tasks, since they would be deleted with it.
+ * but only while it has no tasks, since they would be deleted with it. And a
+ * member listed with `movedFrom` is moved out of that sub-team into their new one.
  * Otherwise a sub-team or member that already exists is left as it is --
  * names, colours, order and teams may have been changed on purpose -- except
  * for roles, which always follow the team list, since they decide who may
@@ -98,6 +99,7 @@ async function main() {
     const renamed: string[] = [];
     const added: { name: string; teamId: string | null; role: MemberRole }[] = [];
     const roleChanges: string[] = [];
+    const moved: string[] = [];
 
     for (const person of MEMBERS) {
       const role = person.role ?? "TEAM_MEMBER";
@@ -107,6 +109,12 @@ async function main() {
         if (current.id && current.role !== role) {
           await tx.member.update({ where: { id: current.id }, data: { role } });
           roleChanges.push(`${person.name}: ${ROLE_LABEL[role]}`);
+        }
+        const from = person.movedFrom && teamIdByKey.get(person.movedFrom);
+        const to = teamIdByKey.get(person.team);
+        if (current.id && from && to && current.teamId === from) {
+          await tx.member.update({ where: { id: current.id }, data: { teamId: to } });
+          moved.push(`${person.name}: ${person.movedFrom} -> ${person.team}`);
         }
         continue;
       }
@@ -174,7 +182,7 @@ async function main() {
       if (ownerLabel !== task.ownerLabel) ownersRead += 1;
     }
 
-    return { newTeams, retired, stillInUse, renamed, added, roleChanges, assigneesMoved, ownersRead };
+    return { newTeams, retired, stillInUse, renamed, added, roleChanges, moved, assigneesMoved, ownersRead };
   }, { timeout: 60_000, maxWait: 15_000 });
 
   console.log(
@@ -201,6 +209,9 @@ async function main() {
   );
   if (report.roleChanges.length) {
     console.log(`[roster] Roles from the team list: ${report.roleChanges.join(", ")}.`);
+  }
+  if (report.moved.length) {
+    console.log(`[roster] Moved to another sub-team: ${report.moved.join(", ")}.`);
   }
   if (report.assigneesMoved || report.ownersRead) {
     console.log(
