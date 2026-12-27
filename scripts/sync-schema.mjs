@@ -67,3 +67,13 @@ if (roster.status !== 0) {
   );
   process.exit(roster.status ?? 1);
 }
+
+// The ARC deadlines, once; see the script.
+const calendar = spawnSync("npx", ["tsx", "scripts/arc-calendar.ts"], { stdio: "inherit" });
+if (calendar.status !== 0) {
+  console.error(
+    "\n[calendar] Could not update the ARC milestones, so this deploy was stopped. The\n" +
+      "[calendar] previous deployment is still live. See the output above.\n",
+  );
+  process.exit(calendar.status ?? 1);
+}

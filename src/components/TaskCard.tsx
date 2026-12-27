@@ -4,7 +4,8 @@ import clsx from "clsx";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { MemberView, TaskView, TeamView } from "@/lib/project";
-import { behindPlanDays, type ScheduledTask } from "@/lib/schedule";
+import type { ScheduledTask } from "@/lib/schedule";
+import { needsUpdateReason } from "./schedule-words";
 import { Names, PRIORITY_COLOUR, ProgressBar, teamInk } from "./ui";
 import { PRIORITY_LABEL } from "@/lib/domain";
 import { useCoarsePointer } from "./media";
@@ -62,7 +63,9 @@ export function TaskCardBody({
   onToggleFlag,
   onMove,
 }: Omit<TaskCardProps, "onOpen"> & { dragging?: boolean }) {
-  const behind = task.status === "DONE" ? 0 : behindPlanDays(scheduled);
+  // The schedule was worked out before a card just dragged to Done was.
+  const late = task.status === "DONE" ? 0 : (scheduled?.lateDays ?? 0);
+  const stale = task.status === "DONE" ? null : (scheduled?.needsUpdate ?? null);
   const checklist = checklistProgress(task);
   const people = peopleOn(
     assignees.map((m) => m.id),
@@ -156,7 +159,7 @@ export function TaskCardBody({
         <p className="mt-1 line-clamp-3 text-sm leading-snug text-ink text-pretty">{task.flagReason}</p>
       ) : null}
 
-      {behind > 0 || undated || blockerColour || tight || waitingOn > 0 || urgent ? (
+      {late > 0 || stale || undated || blockerColour || tight || waitingOn > 0 || urgent ? (
         <ul className="mt-1.5 space-y-0.5 text-xs text-ink-2">
           {blockerColour ? (
             <li
@@ -171,9 +174,13 @@ export function TaskCardBody({
             // Still said once finished, but no longer shouted.
             <li className={task.status === "DONE" ? undefined : "font-semibold text-danger"}>Critical priority</li>
           ) : null}
-          {behind > 0 ? (
-            <li title={`Expected to finish ${behind} days after its planned end date.`} className="font-semibold text-danger">
-              {behind} days behind
+          {late > 0 ? (
+            <li title={`Expected to finish ${late} days after its planned end date.`} className="font-semibold text-danger">
+              {late} days late
+            </li>
+          ) : stale ? (
+            <li title={needsUpdateReason(stale)} className="font-medium text-warning">
+              Needs an update
             </li>
           ) : undated ? (
             <li title="Without a planned end date this task can't be forecast" className="font-medium text-warning">

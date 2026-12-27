@@ -105,17 +105,22 @@ describe("who a card is for", () => {
   });
 });
 
-describe("behind plan on a card", () => {
-  const card = (planVarianceDays: number, status: TaskView["status"] = "IN_PROGRESS") =>
-    renderToStaticMarkup(createElement(TaskCardBody, {
-      task: { ...task, status }, team, assignees: [],
-      scheduled: { ...computeSchedule({ tasks: [task], edges: [], milestones: [], asOf: new Date("2026-10-27") }).tasks.get(task.id)!, planVarianceDays },
-    }));
+describe("late and out-of-date cards", () => {
+  const card = (days: number, status: TaskView["status"]) => {
+    const asOf = new Date("2026-10-27");
+    const dated = { ...task, status, plannedStart: new Date(asOf.getTime() - (days + 2) * 86_400_000), plannedEnd: new Date(asOf.getTime() - days * 86_400_000) };
+    return render(dated, computeSchedule({ tasks: [dated], edges: [], milestones: [], asOf }).tasks.get(task.id)!);
+  };
 
-  it("says how far behind, only from a week", () => {
-    expect(card(6)).not.toContain("behind");
-    expect(card(7)).toContain(">7 days behind<");
-    expect(card(45)).toContain(">45 days behind<");
-    expect(card(45, "DONE")).not.toContain("behind");
+  it("says how many days late, only past 10", () => {
+    expect(card(10, "IN_PROGRESS")).not.toContain("late<");
+    expect(card(11, "IN_PROGRESS")).toContain(">11 days late<");
+    expect(card(45, "DONE")).not.toMatch(/late<|Needs an update/);
+  });
+
+  it("asks for an update instead when the work never started", () => {
+    const html = card(45, "TODO");
+    expect(html).toContain(">Needs an update<");
+    expect(html).not.toContain("days late");
   });
 });

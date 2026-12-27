@@ -122,6 +122,18 @@ The rover on the sign-in page is drawn live with three.js and modelled in code:
 camera, and `pivot.ts` the steering geometry of turning on the spot. Only that
 page downloads it, after the page itself has loaded.
 
+## Late, needs an update, behind schedule
+
+- **Late:** started, and more than 10 days past its end date.
+- **Needs an update:** still in To do or Backlog more than 15 days after its
+  start date, or in review that long past its end date. Never counted as late.
+- **Behind schedule** (a sub-team): two or more late tasks that make up at
+  least a quarter of its open work.
+
+The numbers are constants in `src/lib/schedule.ts`; the Sub-teams page explains
+the same rules from them. The ARC'27 deadlines come from section 2.3.1 of the
+manual and were set by `scripts/arc-calendar.ts`.
+
 ## Architecture
 
 The Postgres database is the **single source of truth**. GitHub Projects and

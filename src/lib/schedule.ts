@@ -9,8 +9,15 @@
  *   -- then it keeps its planned length from that point -- or when its planned
  *   end has passed and it is not done, when it is expected today: overdue.
  *   A task with no planned dates is expected from today, for its estimate.
- * - Behind plan is the expected finish against the planned end, and counts
- *   only from BEHIND_PLAN_MIN_DAYS.
+ * - Late: started, not done, and expected more than LATE_AFTER_DAYS after its
+ *   planned end. Work that has not started, or is waiting for review, is never
+ *   late.
+ * - Needs an update: nobody has touched the card for so long that it probably
+ *   no longer says what is happening. Still in To do more than
+ *   STALE_AFTER_DAYS after it should have started (unless it waits on
+ *   something unfinished), or in review that long past its planned end.
+ * - A sub-team is behind schedule when late work is a real share of what it
+ *   has open, not when any one task is: see computeTeamHealth.
  * - Spare time is how much later a task could finish before it holds up
  *   something else: a task waiting on it, the milestone it feeds, or the end
  *   of the project. A task with none is "no spare time" (the critical path).
@@ -121,24 +128,60 @@ export interface ScheduledTask {
   isCritical: boolean;
   /**
    * Expected finish against the team's own planned end date. Positive means
-   * later than planned; see behindPlanDays for when that counts. Null when no
+   * later than planned; see lateDays for when that counts. Null when no
    * end date is set -- which is itself worth surfacing, since an undated task
    * cannot be late.
    */
   planVarianceDays: number | null;
+  /** Days late, or 0 when it is not late; see lateDaysOf. */
+  lateDays: number;
+  /** Set when the card looks out of date; never together with lateDays. */
+  needsUpdate: NeedsUpdate | null;
 }
 
 /**
- * A task counts as behind plan only from this many days. A few days either
- * way is the normal give in a student team's plan, not news; flagging it
- * would bury the tasks that really are slipping.
+ * A task is late only past this many days. A week or so either way is the
+ * normal give in a student team's plan, not news; flagging it would bury the
+ * tasks that really are slipping.
  */
-export const BEHIND_PLAN_MIN_DAYS = 7;
+export const LATE_AFTER_DAYS = 10;
 
-/** Days a task is behind its plan, or 0 when it is not (yet) far enough. */
-export function behindPlanDays(task: Pick<ScheduledTask, "planVarianceDays"> | undefined): number {
-  const days = task?.planVarianceDays ?? 0;
-  return days >= BEHIND_PLAN_MIN_DAYS ? days : 0;
+/** Days a card can sit untouched past its date before it needs an update. */
+export const STALE_AFTER_DAYS = 15;
+
+export interface NeedsUpdate {
+  /** Not started when it should have been, or never signed off. */
+  why: "notStarted" | "inReview";
+  /** The date that passed. */
+  since: Date;
+  days: number;
+}
+
+/** Only work under way can be late: see the rules at the top. */
+function lateDaysOf(status: TaskStatus, planVarianceDays: number | null): number {
+  if (status !== "IN_PROGRESS" && status !== "BLOCKED") return 0;
+  return planVarianceDays !== null && planVarianceDays > LATE_AFTER_DAYS ? planVarianceDays : 0;
+}
+
+function needsUpdateOf(task: ScheduleTask, waiting: boolean, asOf: Date): NeedsUpdate | null {
+  let date: Date | null | undefined;
+  let why: NeedsUpdate["why"];
+  if (task.status === "TODO" || task.status === "BACKLOG") {
+    // Waiting its turn is not the same as being forgotten.
+    if (waiting) return null;
+    why = "notStarted";
+    date = task.plannedStart ?? task.plannedEnd;
+    if (date && task.earliestStart && task.earliestStart > date) date = task.earliestStart;
+  } else if (task.status === "IN_REVIEW") {
+    why = "inReview";
+    date = task.plannedEnd;
+  } else {
+    return null;
+  }
+  if (!date) return null;
+  const since = startOfDay(date);
+  const days = daysBetween(since, asOf);
+  return days > STALE_AFTER_DAYS ? { why, since, days } : null;
 }
 
 export interface MilestoneForecast {
@@ -403,6 +446,9 @@ export function computeSchedule(input: ScheduleInput): ScheduleResult {
     const ef = earliestFinish.get(task.id)!;
     const lf = latestFinish.get(task.id)!;
     const slackDays = daysBetween(ef, lf);
+    // Finished work is not behind anything.
+    const planVarianceDays = task.plannedEnd ? (done ? 0 : daysBetween(startOfDay(task.plannedEnd), ef)) : null;
+    const waiting = graph.predecessors.get(task.id)!.some((e) => !isComplete(byId.get(e.predecessorId)!.status));
     tasks.set(task.id, {
       id: task.id,
       remainingDays: done ? 0 : Math.max(0, daysBetween(es > asOf ? es : asOf, ef)),
@@ -414,8 +460,9 @@ export function computeSchedule(input: ScheduleInput): ScheduleResult {
       limitedBy: limitedBy.get(task.id)!,
       slackDays,
       isCritical: slackDays <= 0 && !done,
-      // Finished work is not behind anything.
-      planVarianceDays: task.plannedEnd ? (done ? 0 : daysBetween(startOfDay(task.plannedEnd), ef)) : null,
+      planVarianceDays,
+      lateDays: lateDaysOf(task.status, planVarianceDays),
+      needsUpdate: needsUpdateOf(task, waiting, asOf),
     });
   }
 
@@ -551,17 +598,24 @@ export interface TeamHealth {
   blocked: number;
   /** Percentage of estimated effort completed. */
   completionPct: number;
-  /** Least slack across the team's unfinished tasks. Negative means late. */
-  minSlackDays: number;
-  /** Worst milestone variance this team is responsible for. */
-  worstVarianceDays: number;
-  /** Most days any open task is behind plan; 0 below BEHIND_PLAN_MIN_DAYS. */
-  worstPlanVarianceDays: number;
+  /** Open tasks that are late: see lateDaysOf. */
+  lateTasks: number;
+  /** Open tasks whose card looks out of date; none of them count as late. */
+  staleTasks: number;
   /** Open tasks with no committed end date -- invisible to any forecast. */
   undatedTasks: number;
   forecastFinish: Date | null;
   health: HealthLevel;
 }
+
+/**
+ * A sub-team is behind schedule when at least this many of its tasks are
+ * late, and they are at least this share of its open work. One late task in
+ * thirty is a late task, not a sub-team in trouble; calling every sub-team
+ * behind says nothing about which one needs help.
+ */
+export const BEHIND_MIN_TASKS = 2;
+export const BEHIND_MIN_SHARE = 0.25;
 
 /**
  * Roll the schedule up per sub-team. This is what drives the single dashboard
@@ -583,10 +637,6 @@ export function computeTeamHealth(
     byTeam.set(task.teamId, list);
   }
 
-  const milestoneVariance = new Map(
-    schedule.milestones.map((m) => [m.id, m.varianceDays]),
-  );
-
   return [...byTeam.entries()].map(([teamId, tasks]) => {
     const done = tasks.filter((t) => isComplete(t.status)).length;
     const inProgress = tasks.filter((t) => t.status === "IN_PROGRESS").length;
@@ -601,15 +651,6 @@ export function computeTeamHealth(
       tasks.length === 0 ? 0 : totalEffort === 0 ? 100 : Math.round((doneEffort / totalEffort) * 100);
 
     const open = tasks.filter((t) => !isComplete(t.status));
-    const minSlackDays = open.length
-      ? Math.min(...open.map((t) => schedule.tasks.get(t.id)!.slackDays))
-      : Number.POSITIVE_INFINITY;
-
-    const variances = tasks
-      .map((t) => (t.milestoneId ? milestoneVariance.get(t.milestoneId) : undefined))
-      .filter((v): v is number => v !== undefined);
-    const worstVarianceDays = variances.length ? Math.max(...variances) : 0;
-
     const forecastFinish = open.length
       ? open.reduce<Date>((latest, t) => {
           const finish = schedule.tasks.get(t.id)!.earliestFinish;
@@ -617,20 +658,16 @@ export function computeTeamHealth(
         }, schedule.tasks.get(open[0].id)!.earliestFinish)
       : null;
 
-    const worstPlanVarianceDays = Math.max(0, ...open.map((t) => behindPlanDays(schedule.tasks.get(t.id))));
+    const lateTasks = open.filter((t) => schedule.tasks.get(t.id)!.lateDays > 0).length;
+    const staleTasks = open.filter((t) => schedule.tasks.get(t.id)!.needsUpdate).length;
     const undatedTasks = open.filter((t) => !t.plannedEnd).length;
 
-    // Behind: a task is behind plan, or a milestone will be missed by more
-    // than a couple of days. At risk: nothing planned at all (unmeasured, not
-    // healthy), something blocked, or a milestone only just missed. Having no
-    // spare time is not a risk in itself: the work that finishes last always
-    // has none.
+    // At risk: nothing planned at all (unmeasured, not healthy), or anything
+    // late or blocked.
     let health: HealthLevel = "ON_TRACK";
-    if (tasks.length === 0) {
-      health = "AT_RISK";
-    } else if (worstPlanVarianceDays > 0 || minSlackDays < -2 || worstVarianceDays > 2) {
+    if (lateTasks >= BEHIND_MIN_TASKS && lateTasks >= open.length * BEHIND_MIN_SHARE) {
       health = "BEHIND";
-    } else if (blocked > 0 || minSlackDays < 0 || worstVarianceDays > 0) {
+    } else if (tasks.length === 0 || lateTasks > 0 || blocked > 0) {
       health = "AT_RISK";
     }
 
@@ -641,9 +678,8 @@ export function computeTeamHealth(
       inProgress,
       blocked,
       completionPct,
-      minSlackDays: Number.isFinite(minSlackDays) ? minSlackDays : 0,
-      worstVarianceDays,
-      worstPlanVarianceDays,
+      lateTasks,
+      staleTasks,
       undatedTasks,
       forecastFinish,
       health,

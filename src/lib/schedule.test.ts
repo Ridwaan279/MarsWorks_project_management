@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  BEHIND_PLAN_MIN_DAYS,
-  behindPlanDays,
   computeSchedule,
   computeTeamHealth,
   durationDays,
@@ -171,24 +169,51 @@ describe("expected dates follow the plan", () => {
   });
 });
 
-describe("behind plan", () => {
-  it(`counts only from ${BEHIND_PLAN_MIN_DAYS} days`, () => {
-    expect(BEHIND_PLAN_MIN_DAYS).toBe(7);
-    expect(behindPlanDays({ planVarianceDays: 6 })).toBe(0);
-    expect(behindPlanDays({ planVarianceDays: 7 })).toBe(7);
-    expect(behindPlanDays({ planVarianceDays: 45 })).toBe(45);
-    expect(behindPlanDays({ planVarianceDays: -3 })).toBe(0);
-    expect(behindPlanDays({ planVarianceDays: null })).toBe(0);
-    expect(behindPlanDays(undefined)).toBe(0);
+describe("late", () => {
+  const late = (over: Partial<ScheduleTask>) =>
+    computeSchedule(input({ tasks: [task({ id: "a", status: "IN_PROGRESS", ...over })] })).tasks.get("a")!;
+  const ended = (days: number) => ({ plannedStart: addDays(ASOF, -days - 5), plannedEnd: addDays(ASOF, -days) });
+
+  it("counts only past 10 days", () => {
+    expect(late(ended(10)).lateDays).toBe(0);
+    expect(late(ended(11)).lateDays).toBe(11);
+    expect(late({ ...ended(45), status: "BLOCKED" }).lateDays).toBe(45);
+    expect(late({ plannedEnd: null }).lateDays).toBe(0);
   });
 
-  it("does not mark a team behind for a task a few days late", () => {
-    const scenario = input({
-      tasks: [task({ id: "a", teamId: "mech", plannedStart: addDays(ASOF, -10), plannedEnd: addDays(ASOF, -3) })],
-    });
-    const health = computeTeamHealth(scenario, computeSchedule(scenario))[0];
-    expect(health.worstPlanVarianceDays).toBe(0);
-    expect(health.health).toBe("ON_TRACK");
+  it("is never said of work that is done, in review or not started", () => {
+    for (const status of ["DONE", "IN_REVIEW", "TODO", "BACKLOG"] as const) {
+      expect(late({ ...ended(45), status }).lateDays).toBe(0);
+    }
+  });
+});
+
+describe("needs an update", () => {
+  const update = (over: Partial<ScheduleTask>, others: Partial<ScheduleInput> = {}) =>
+    computeSchedule(input({ ...others, tasks: [task({ id: "a", ...over }), ...(others.tasks ?? [])] })).tasks.get("a")!.needsUpdate;
+
+  it("is said of work still in To do more than 15 days after its start date", () => {
+    const from = (days: number) => ({ plannedStart: addDays(ASOF, -days), plannedEnd: addDays(ASOF, 30) });
+    expect(update(from(15))).toBeNull();
+    expect(update(from(16))).toMatchObject({ why: "notStarted", days: 16 });
+    expect(update({ ...from(16), status: "BACKLOG" })).toMatchObject({ why: "notStarted" });
+    expect(update({ ...from(16), status: "IN_PROGRESS" })).toBeNull();
+    // Its end date will do when it has no start; with neither there is nothing to go by.
+    expect(update({ plannedEnd: addDays(ASOF, -20) })).toMatchObject({ days: 20 });
+    expect(update({})).toBeNull();
+  });
+
+  it("is not said of work that is waiting its turn", () => {
+    const old = { plannedStart: addDays(ASOF, -40), plannedEnd: addDays(ASOF, -30) };
+    const edges = [{ predecessorId: "b", successorId: "a", lagDays: 0 }];
+    expect(update(old, { edges, tasks: [task({ id: "b", status: "IN_PROGRESS" })] })).toBeNull();
+    expect(update(old, { edges, tasks: [task({ id: "b", status: "DONE" })] })).toMatchObject({ days: 40 });
+    expect(update({ ...old, earliestStart: addDays(ASOF, 3) })).toBeNull();
+  });
+
+  it("is said of a review nobody has signed off, 15 days past its end", () => {
+    expect(update({ status: "IN_REVIEW", plannedEnd: addDays(ASOF, -15) })).toBeNull();
+    expect(update({ status: "IN_REVIEW", plannedEnd: addDays(ASOF, -16) })).toMatchObject({ why: "inReview", days: 16 });
   });
 });
 
@@ -433,14 +458,28 @@ describe("simulateDelay", () => {
 });
 
 describe("computeTeamHealth", () => {
-  it("flags a team that cannot make its milestone as behind", () => {
-    const scenario = input({
-      tasks: [task({ id: "a", teamId: "chassis", estimateDays: 30, milestoneId: "m1" })],
-      milestones: [{ id: "m1", name: "Freeze", targetDate: addDays(ASOF, 5) }],
-    });
-    const health = computeTeamHealth(scenario, computeSchedule(scenario))[0];
-    expect(health.health).toBe("BEHIND");
-    expect(health.minSlackDays).toBeLessThan(0);
+  const lateTask = (id: string) =>
+    task({ id, teamId: "mech", status: "IN_PROGRESS", plannedStart: addDays(ASOF, -40), plannedEnd: addDays(ASOF, -20) });
+  const fine = (id: string) => task({ id, teamId: "mech", plannedStart: ASOF, plannedEnd: addDays(ASOF, 9) });
+  const healthOf = (tasks: ScheduleTask[]) => {
+    const scenario = input({ tasks });
+    return computeTeamHealth(scenario, computeSchedule(scenario))[0];
+  };
+
+  it("calls a team behind only when a quarter of its open work is late", () => {
+    const behind = healthOf([lateTask("a"), lateTask("b"), ...["c", "d", "e", "f", "g", "h"].map(fine)]);
+    expect(behind).toMatchObject({ lateTasks: 2, health: "BEHIND" });
+    const ok = healthOf([lateTask("a"), lateTask("b"), ...["c", "d", "e", "f", "g", "h", "i"].map(fine)]);
+    expect(ok).toMatchObject({ lateTasks: 2, health: "AT_RISK" });
+  });
+
+  it("never calls a team behind for one late task", () => {
+    expect(healthOf([lateTask("a")])).toMatchObject({ lateTasks: 1, health: "AT_RISK" });
+  });
+
+  it("does not hold cards nobody has updated against the team", () => {
+    const forgotten = ["a", "b", "c"].map((id) => ({ ...lateTask(id), status: "TODO" as const }));
+    expect(healthOf(forgotten)).toMatchObject({ lateTasks: 0, staleTasks: 3, health: "ON_TRACK" });
   });
 
   it("treats comfortable slack as on track and reports effort completion", () => {
@@ -484,22 +523,6 @@ describe("computeTeamHealth", () => {
     });
     const health = computeTeamHealth(scenario, computeSchedule(scenario))[0];
     expect(health.undatedTasks).toBe(2);
-  });
-
-  it("flags a team that is slipping against its own plan", () => {
-    const scenario = input({
-      tasks: [
-        task({
-          id: "a",
-          teamId: "mech",
-          estimateDays: 30,
-          plannedEnd: addDays(ASOF, 4),
-        }),
-      ],
-    });
-    const health = computeTeamHealth(scenario, computeSchedule(scenario))[0];
-    expect(health.worstPlanVarianceDays).toBe(26);
-    expect(health.health).toBe("BEHIND");
   });
 
   it("treats any blocked task as at least at risk", () => {

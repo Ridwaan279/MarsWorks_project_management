@@ -3,7 +3,6 @@ import { differenceInCalendarDays, format } from "date-fns";
 import { loadProjectView } from "@/lib/project";
 import { STATUS_LABEL } from "@/lib/domain";
 import { currentViewer } from "@/lib/auth/session";
-import { behindPlanDays } from "@/lib/schedule";
 import { EmptyState, HealthLabel, PageHeader, SectionHeading, formatDays } from "@/components/ui";
 import { SheetSyncStatus } from "@/components/SheetSyncStatus";
 import { TaskRow } from "@/components/TaskRow";
@@ -31,6 +30,7 @@ export default async function OverviewPage() {
 
   const openTasks = project.tasks.filter((t) => t.status !== "DONE");
   const undatedCount = openTasks.filter((t) => !t.plannedEnd).length;
+  const staleCount = project.health.reduce((sum, h) => sum + h.staleTasks, 0);
   const behindCount = project.health.filter((h) => h.health === "BEHIND").length;
   // A sub-team with no tasks yet counts as "at risk" to the forecast, but
   // there is nothing there to attend to, so the headline leaves it out.
@@ -43,13 +43,21 @@ export default async function OverviewPage() {
         .sort((a, b) => (a.plannedEnd?.getTime() ?? Infinity) - (b.plannedEnd?.getTime() ?? Infinity))
     : [];
   const anyMilestoneWork = project.schedule.milestones.some((m) => m.hasFeedingWork);
+  // A deadline that has gone is worth its place only while work is left on it.
+  const openByMilestone = new Map<string, number>();
+  for (const t of openTasks) {
+    if (t.milestoneId) openByMilestone.set(t.milestoneId, (openByMilestone.get(t.milestoneId) ?? 0) + 1);
+  }
+  const milestones = project.milestones.filter(
+    (m) => openByMilestone.has(m.id) || differenceInCalendarDays(m.targetDate, project.asOf) >= 0,
+  );
 
   return (
     <div className="mx-auto max-w-[78rem] px-4 pt-8 pb-10 sm:px-6 sm:pt-12">
       <PageHeader
         title={
           behindCount > 0
-            ? `${behindCount} of ${project.teams.length} sub-teams ${behindCount === 1 ? "is" : "are"} behind plan`
+            ? `${behindCount} of ${project.teams.length} sub-teams ${behindCount === 1 ? "is" : "are"} behind schedule`
             : atRiskCount > 0
               ? `${atRiskCount} of ${project.teams.length} sub-teams ${atRiskCount === 1 ? "needs" : "need"} attention`
               : "Every sub-team is on track"
@@ -62,16 +70,23 @@ export default async function OverviewPage() {
         }
       >
         <p data-tour="summary" className="text-base text-ink-2 text-pretty">
-          {undatedCount > 0 ? (
-            <>
-              {undatedCount} open {undatedCount === 1 ? "task has" : "tasks have"} no end date, so the forecast
-              leaves {undatedCount === 1 ? "it" : "them"} out.{" "}
-              <Link href="/teams#undated" className="font-medium text-accent underline-offset-2 hover:underline">
-                See which
-              </Link>
-            </>
+          {staleCount === 0 && undatedCount === 0 ? (
+            `All ${openTasks.length} open tasks are up to date and have an end date.`
           ) : (
-            `All ${openTasks.length} open tasks have an end date.`
+            <>
+              {staleCount > 0 ? (
+                <Link href="/teams#update" className="font-medium text-accent underline-offset-2 hover:underline">
+                  {staleCount} {staleCount === 1 ? "task needs" : "tasks need"} an update
+                </Link>
+              ) : null}
+              {staleCount > 0 && undatedCount > 0 ? " and " : null}
+              {undatedCount > 0 ? (
+                <Link href="/teams#undated" className="font-medium text-accent underline-offset-2 hover:underline">
+                  {undatedCount} {undatedCount === 1 ? "has" : "have"} no end date
+                </Link>
+              ) : null}
+              .
+            </>
           )}
         </p>
       </PageHeader>
@@ -112,9 +127,16 @@ export default async function OverviewPage() {
                       <p className="ml-auto text-ink-2">
                         {health.total === 0 ? (
                           "No tasks yet"
-                        ) : health.worstPlanVarianceDays > 0 ? (
-                          <span className="font-medium text-danger tabular-nums">
-                            {health.worstPlanVarianceDays} days behind
+                        ) : health.lateTasks > 0 ? (
+                          <span
+                            className={`font-medium tabular-nums ${health.health === "BEHIND" ? "text-danger" : "text-warning"}`}
+                          >
+                            {health.health === "BEHIND" ? "Behind schedule, " : null}
+                            {health.lateTasks} {health.lateTasks === 1 ? "task" : "tasks"} late
+                          </span>
+                        ) : health.staleTasks > 0 ? (
+                          <span className="tabular-nums">
+                            {health.staleTasks} {health.staleTasks === 1 ? "needs" : "need"} an update
                           </span>
                         ) : health.undatedTasks > 0 ? (
                           <span className="font-medium text-warning tabular-nums">
@@ -159,7 +181,7 @@ export default async function OverviewPage() {
               ) : (
                 <ul className="mt-2 divide-y divide-line">
                   {mine.slice(0, MINE_SHOWN).map((task) => {
-                    const behind = behindPlanDays(project.schedule.tasks.get(task.id));
+                    const late = (project.schedule.tasks.get(task.id)?.lateDays ?? 0) > 0;
                     return (
                       <TaskRow
                         key={task.id}
@@ -173,7 +195,7 @@ export default async function OverviewPage() {
                         }
                         value={
                           task.plannedEnd ? (
-                            <span className={behind > 0 ? "font-medium text-danger" : "text-ink-2"}>
+                            <span className={late ? "font-medium text-danger" : "text-ink-2"}>
                               {task.plannedEnd < project.asOf ? "Was due" : "Due"} {format(task.plannedEnd, "d MMM")}
                             </span>
                           ) : (
@@ -198,13 +220,13 @@ export default async function OverviewPage() {
 
           <section>
             <SectionHeading>Milestones</SectionHeading>
-            {project.milestones.length > 0 && !anyMilestoneWork ? (
+            {milestones.length > 0 && !anyMilestoneWork ? (
               <p className="mt-1 text-sm text-ink-2 text-pretty">
                 No tasks are linked to these yet, so there is no forecast for them.
               </p>
             ) : null}
             <ul data-tour="milestones" className="mt-2 divide-y divide-line">
-              {project.milestones.map((milestone) => {
+              {milestones.map((milestone) => {
                   const forecast = project.schedule.milestones.find((m) => m.id === milestone.id);
                   const away = differenceInCalendarDays(milestone.targetDate, project.asOf);
                   return (
@@ -228,7 +250,12 @@ export default async function OverviewPage() {
                         </p>
                         <p className="mt-0.5 text-sm text-ink-2 tabular-nums">
                           {format(milestone.targetDate, "d MMMM yyyy")}
-                          {forecast?.hasFeedingWork ? (
+                          {away < 0 ? (
+                            <span className="font-medium text-danger">
+                              , {openByMilestone.get(milestone.id)} linked{" "}
+                              {openByMilestone.get(milestone.id) === 1 ? "task" : "tasks"} still open
+                            </span>
+                          ) : forecast?.hasFeedingWork ? (
                             <>
                               {", "}
                               <HealthLabel

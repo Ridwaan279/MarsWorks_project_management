@@ -27,7 +27,7 @@ const GUIDES: Record<string, Guide> = {
     steps: [
       {
         heading: "Start here",
-        body: "The heading says how many sub-teams are behind their own plan. This line counts the tasks with no end date: they can't be forecast, so fix those first.",
+        body: "The heading says how many sub-teams are behind schedule. This line counts the cards that look out of date and the tasks with no end date, so fix those first.",
         target: "[data-tour='summary']",
       },
       {
@@ -37,7 +37,7 @@ const GUIDES: Record<string, Guide> = {
       },
       {
         heading: "Sub-teams",
-        body: "Progress, open work, and how far each team is slipping against its own dates. Red means a task is a week or more behind plan. Click one for the detail.",
+        body: "Progress, open work, and how many tasks are late: started, and more than 10 days past their end date. Red means the sub-team is behind schedule, with a quarter or more of its open tasks late. Click one for the detail.",
         target: "[data-tour='teams']",
       },
       {
@@ -52,12 +52,12 @@ const GUIDES: Record<string, Guide> = {
     steps: [
       {
         heading: "The table",
-        body: "Every sub-team’s progress, blocked and undated counts, slip against plan, and forecast finish date.",
+        body: "Every sub-team’s progress, what is late, blocked or needs an update, and when it should finish. What each word means is written underneath.",
         target: "[data-tour='table']",
       },
       {
-        heading: "Blocked and behind",
-        body: "On the left, what is stuck and why. On the right, tasks running past their own end dates, worst first.",
+        heading: "What needs doing",
+        body: "What is stuck and why, what is late, and which cards nobody has updated: move those on, or give them new dates.",
         target: "[data-tour='lists']",
       },
       {
@@ -102,12 +102,12 @@ const GUIDES: Record<string, Guide> = {
       },
       {
         heading: "Narrow it down",
-        body: "Filter to a single sub-team, hide completed work, or change the zoom to fit more weeks on screen. Key explains the colours.",
+        body: "Filter to a single sub-team, show completed work, or change the zoom to fit more weeks on screen. Key explains the colours.",
         target: "[data-tour='filters']",
       },
       {
         heading: "Read a bar",
-        body: "Each bar is coloured by the sub-team that owns it, and the filled part is progress. Red means a week or more behind plan. An orange outline means no spare time: if it runs late, so does the work after it.",
+        body: "Each bar is coloured by the sub-team that owns it, and the filled part is progress. Red means more than 10 days late. An orange outline means no spare time: if it runs late, so does the work after it.",
         target: "[data-tour='chart']",
       },
     ],

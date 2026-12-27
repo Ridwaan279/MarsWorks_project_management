@@ -18,8 +18,8 @@ import type {
   TeamView,
   WorkstreamView,
 } from "@/lib/project";
-import { behindPlanDays, type ScheduledTask } from "@/lib/schedule";
-import { behindPlanReason, expectedReason, spareTimeLabel, spareTimeReason } from "./schedule-words";
+import type { ScheduledTask } from "@/lib/schedule";
+import { expectedReason, lateReason, needsUpdateLabel, needsUpdateReason, spareTimeLabel, spareTimeReason } from "./schedule-words";
 import { AssigneePicker } from "./AssigneePicker";
 import { AutoGrowTextarea } from "./AutoGrowTextarea";
 import { ConfirmDialog } from "./ConfirmDialog";
@@ -1028,11 +1028,13 @@ export function TaskDrawer({
             <Disclosure
               title="Schedule"
               badge={
-                behindPlanDays(scheduled) > 0 && task.status !== "DONE"
-                  ? `${behindPlanDays(scheduled)} days behind`
-                  : scheduled.isCritical
-                    ? "No spare time"
-                    : undefined
+                scheduled.lateDays > 0
+                  ? `${scheduled.lateDays} days late`
+                  : scheduled.needsUpdate
+                    ? "Needs an update"
+                    : scheduled.isCritical
+                      ? "No spare time"
+                      : undefined
               }
             >
               {/* Each number with where it comes from: see schedule-words.ts,
@@ -1047,7 +1049,7 @@ export function TaskDrawer({
                         ? `By ${format(task.plannedEnd, "d MMM")}`
                         : "No dates set"
                   }
-                  reason={task.plannedEnd ? "The dates set on this task." : "With no planned end date it can't be behind plan."}
+                  reason={task.plannedEnd ? "The dates set on this task." : "Without a planned end date it can't be late, or warn anyone."}
                   tone={task.plannedEnd ? undefined : "warning"}
                 />
                 {task.status === "DONE" ? null : (
@@ -1059,10 +1061,18 @@ export function TaskDrawer({
                     />
                     {scheduled.planVarianceDays !== null ? (
                       <ScheduleRow
-                        label="Behind plan"
-                        value={behindPlanDays(scheduled) > 0 ? `${behindPlanDays(scheduled)} days` : "No"}
-                        reason={behindPlanReason(scheduled.planVarianceDays)}
-                        tone={behindPlanDays(scheduled) > 0 ? "danger" : undefined}
+                        label="Late"
+                        value={scheduled.lateDays > 0 ? `${scheduled.lateDays} days` : "No"}
+                        reason={lateReason(scheduled, task.status)}
+                        tone={scheduled.lateDays > 0 ? "danger" : undefined}
+                      />
+                    ) : null}
+                    {scheduled.needsUpdate ? (
+                      <ScheduleRow
+                        label="Needs an update"
+                        value={needsUpdateLabel(scheduled.needsUpdate)}
+                        reason={needsUpdateReason(scheduled.needsUpdate)}
+                        tone="warning"
                       />
                     ) : null}
                     <ScheduleRow

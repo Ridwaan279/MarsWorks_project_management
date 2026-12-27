@@ -34,9 +34,6 @@ export default async function LoginPage({
       <div className="flex flex-col justify-between gap-12 px-6 py-10 sm:px-12 md:py-14 lg:pl-20">
         <div className="my-auto w-full max-w-sm">
           <h1 className="text-[2.25rem] leading-[1.08] font-bold tracking-tight text-balance">MarsWorks Mission Control</h1>
-          <p className="mt-3 text-base text-ink-2 text-pretty">
-            What every sub-team is working on, and what is holding it up.
-          </p>
 
           {message ? (
             <p role="alert" className="mt-6 rounded-md bg-danger/12 px-3 py-2.5 text-sm text-danger">

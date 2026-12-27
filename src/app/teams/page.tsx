@@ -2,20 +2,21 @@ import clsx from "clsx";
 import Link from "next/link";
 import { format } from "date-fns";
 import { loadProjectView } from "@/lib/project";
-import { BEHIND_PLAN_MIN_DAYS, behindPlanDays } from "@/lib/schedule";
+import { BEHIND_MIN_TASKS, LATE_AFTER_DAYS, STALE_AFTER_DAYS } from "@/lib/schedule";
 import { currentViewer } from "@/lib/auth/session";
 import { peopleOn, shortNames } from "@/lib/names";
 import { HEALTH_LABEL, STATUS_LABEL } from "@/lib/domain";
 import { EmptyState, HealthLabel, PageHeader, ProgressBar, SectionHeading, TeamDot } from "@/components/ui";
 import { TaskRow } from "@/components/TaskRow";
+import { needsUpdateLabel } from "@/components/schedule-words";
 
 export const dynamic = "force-dynamic";
 
-/** Rows of the behind-plan list to show before folding the rest away. */
-const LATE_SHOWN = 8;
+/** Rows of a list to show before folding the rest away. */
+const ROWS_SHOWN = 8;
 
 /**
- * The detail behind the overview: per-team numbers, and the two lists that
+ * The detail behind the overview: per-team numbers, and the lists that
  * need acting on. Kept off the front page so that page stays scannable.
  */
 export default async function TeamsPage() {
@@ -35,22 +36,33 @@ export default async function TeamsPage() {
   const stuck = project.tasks
     .filter((t) => t.flagged || t.status === "BLOCKED")
     .sort((a, b) => Number(b.status === "BLOCKED") - Number(a.status === "BLOCKED"));
+  const scheduled = (id: string) => project.schedule.tasks.get(id);
   const late = openTasks
-    .map((task) => ({ task, behind: behindPlanDays(project.schedule.tasks.get(task.id)) }))
-    .filter((row) => row.behind > 0)
-    .sort((a, b) => b.behind - a.behind);
+    .map((task) => ({ task, days: scheduled(task.id)?.lateDays ?? 0 }))
+    .filter((row) => row.days > 0)
+    .sort((a, b) => b.days - a.days)
+    .map(({ task, days }) => row(task, "/impact", <span className="font-medium text-danger">{days} days late</span>));
+  const stale = openTasks
+    .flatMap((task) => {
+      const update = scheduled(task.id)?.needsUpdate;
+      return update ? [{ task, update }] : [];
+    })
+    .sort((a, b) => b.update.days - a.update.days)
+    .map(({ task, update }) => row(task, "/board", <span className="text-ink-2">{needsUpdateLabel(update)}</span>));
 
-  const lateRow = ({ task, behind }: (typeof late)[number]) => (
-    <TaskRow
-      key={task.id}
-      href={`/impact?task=${task.id}`}
-      colour={teamById.get(task.teamId)!.colour}
-      title={task.title}
-      detail={`${teamById.get(task.teamId)!.name}, ${STATUS_LABEL[task.status].toLowerCase()}`}
-      people={peopleOn(task.assigneeIds, memberById, shortNameById, viewerId)}
-      value={<span className="font-medium text-danger">{behind} days</span>}
-    />
-  );
+  function row(task: (typeof openTasks)[number], page: string, value: React.ReactNode) {
+    return (
+      <TaskRow
+        key={task.id}
+        href={`${page}?task=${task.id}`}
+        colour={teamById.get(task.teamId)!.colour}
+        title={task.title}
+        detail={`${teamById.get(task.teamId)!.name}, ${STATUS_LABEL[task.status].toLowerCase()}`}
+        people={peopleOn(task.assigneeIds, memberById, shortNameById, viewerId)}
+        value={value}
+      />
+    );
+  }
 
   return (
     <div className="selectable mx-auto max-w-[78rem] px-4 pt-8 pb-16 sm:px-6 sm:pt-12">
@@ -64,7 +76,7 @@ export default async function TeamsPage() {
 
       <section className="mt-8">
         <div data-tour="table" className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-[15px]">
+          <table className="w-full min-w-[900px] text-[15px]">
             <caption className="sr-only">
               Progress, open work and schedule position for each sub-team
             </caption>
@@ -74,9 +86,10 @@ export default async function TeamsPage() {
                 <th scope="col" className="px-4 py-2.5 font-medium">Status</th>
                 <th scope="col" className="px-4 py-2.5 font-medium">Progress</th>
                 <th scope="col" className="px-4 py-2.5 text-right font-medium">Open</th>
+                <th scope="col" className="px-4 py-2.5 text-right font-medium">Late</th>
                 <th scope="col" className="px-4 py-2.5 text-right font-medium">Blocked</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-medium">Undated</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-medium" title={`The task furthest behind its planned end date, counted from ${BEHIND_PLAN_MIN_DAYS} days`}>Behind plan</th>
+                <th scope="col" className="px-4 py-2.5 text-right font-medium">Need an update</th>
+                <th scope="col" className="px-4 py-2.5 text-right font-medium">No end date</th>
                 <th scope="col" className="py-2.5 pl-4 text-right font-medium" title="When the team's last open task is expected to finish">Expected finish</th>
               </tr>
             </thead>
@@ -107,7 +120,7 @@ export default async function TeamsPage() {
                           <ProgressBar
                             value={health.completionPct}
                             colour={team.colour}
-                            className="h-2 w-24"
+                            className="h-2 w-24 shrink-0"
                           />
                           <span className="w-9 text-right tabular-nums text-ink-2">
                             {health.completionPct}%
@@ -118,35 +131,10 @@ export default async function TeamsPage() {
                     <td className="px-4 py-3 text-right tabular-nums">
                       {health.total - health.done}
                     </td>
-                    <td
-                      className={
-                        health.blocked > 0
-                          ? "px-4 py-3 text-right font-medium tabular-nums text-danger"
-                          : "px-4 py-3 text-right tabular-nums text-ink-3"
-                      }
-                    >
-                      {health.blocked}
-                    </td>
-                    <td
-                      className={
-                        health.undatedTasks > 0
-                          ? "px-4 py-3 text-right font-medium tabular-nums text-warning"
-                          : "px-4 py-3 text-right tabular-nums text-ink-3"
-                      }
-                    >
-                      {health.undatedTasks}
-                    </td>
-                    <td
-                      className={
-                        health.worstPlanVarianceDays > 0
-                          ? "px-4 py-3 text-right font-medium tabular-nums text-danger"
-                          : "px-4 py-3 text-right tabular-nums text-ink-3"
-                      }
-                    >
-                      {health.worstPlanVarianceDays > 0
-                        ? `${health.worstPlanVarianceDays} days`
-                        : "–"}
-                    </td>
+                    <Count value={health.lateTasks} tone="text-danger" />
+                    <Count value={health.blocked} tone="text-danger" />
+                    <Count value={health.staleTasks} tone="text-warning" />
+                    <Count value={health.undatedTasks} tone="text-warning" />
                     <td className="py-3 pl-4 text-right tabular-nums">
                       {health.forecastFinish
                         ? format(health.forecastFinish, "d MMM")
@@ -158,6 +146,22 @@ export default async function TeamsPage() {
             </tbody>
           </table>
         </div>
+
+        {/* The whole of the rule, in the order you need it: see the top of
+            lib/schedule.ts. */}
+        <dl className="mt-6 grid gap-x-16 gap-y-4 text-sm sm:grid-cols-2">
+          <Meaning term="Late">
+            Started, and more than {LATE_AFTER_DAYS} days past its end date.
+          </Meaning>
+          <Meaning term="Behind schedule">
+            {BEHIND_MIN_TASKS} or more late tasks that make up at least a quarter of the sub-team&rsquo;s open work.
+          </Meaning>
+          <Meaning term="Needs an update">
+            Still in To do or Backlog more than {STALE_AFTER_DAYS} days after its start date, or in review that long
+            past its end date. Never counted as late.
+          </Meaning>
+          <Meaning term="At risk">Something is late or blocked, but not enough to be behind schedule.</Meaning>
+        </dl>
       </section>
 
       {/* min-w-0 on each child: a grid item defaults to min-width:auto, so a
@@ -199,23 +203,23 @@ export default async function TeamsPage() {
         </section>
 
         <section className="min-w-0">
-          <SectionHeading count={late.length}>Behind plan</SectionHeading>
+          <SectionHeading count={late.length}>Late</SectionHeading>
           {late.length === 0 ? (
-            <EmptyState title={`Nothing is expected to finish ${BEHIND_PLAN_MIN_DAYS} or more days late.`} />
+            <EmptyState title={`Nothing under way is more than ${LATE_AFTER_DAYS} days past its end date.`} />
           ) : (
-            <>
-              <ul className="mt-2 divide-y divide-line">{late.slice(0, LATE_SHOWN).map(lateRow)}</ul>
-              {late.length > LATE_SHOWN ? (
-                <details className="group border-t border-line">
-                  <summary className="mt-3 inline-block cursor-pointer list-none rounded text-sm font-medium text-accent underline-offset-2 group-open:hidden hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent [&::-webkit-details-marker]:hidden">
-                    Show {late.length - LATE_SHOWN} more
-                  </summary>
-                  <ul className="divide-y divide-line">{late.slice(LATE_SHOWN).map(lateRow)}</ul>
-                </details>
-              ) : null}
-            </>
+            <Rows rows={late} />
           )}
         </section>
+
+        {stale.length > 0 ? (
+          <section id="update" className="min-w-0 scroll-mt-20 lg:col-span-2">
+            <SectionHeading count={stale.length}>Need an update</SectionHeading>
+            <p className="mt-1 text-sm text-ink-2 text-pretty">
+              Nobody has moved these in a while. Open each one and move it to where it really is, or give it new dates.
+            </p>
+            <Rows rows={stale} columns />
+          </section>
+        ) : null}
       </div>
 
       {undated.length > 0 ? (
@@ -246,5 +250,38 @@ export default async function TeamsPage() {
         </section>
       ) : null}
     </div>
+  );
+}
+
+function Count({ value, tone }: { value: number; tone: string }) {
+  return (
+    <td className={clsx("px-4 py-3 text-right tabular-nums", value > 0 ? `font-medium ${tone}` : "text-ink-3")}>{value}</td>
+  );
+}
+
+function Meaning({ term, children }: { term: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="font-semibold">{term}</dt>
+      <dd className="mt-0.5 text-ink-2 text-pretty">{children}</dd>
+    </div>
+  );
+}
+
+/** A list of tasks, the first few shown and the rest folded away. */
+function Rows({ rows, columns = false }: { rows: React.ReactNode[]; columns?: boolean }) {
+  const list = clsx("divide-y divide-line", columns && "lg:grid lg:grid-cols-2 lg:gap-x-16");
+  return (
+    <>
+      <ul className={clsx("mt-2", list)}>{rows.slice(0, ROWS_SHOWN)}</ul>
+      {rows.length > ROWS_SHOWN ? (
+        <details className="group border-t border-line">
+          <summary className="mt-3 inline-block cursor-pointer list-none rounded text-sm font-medium text-accent underline-offset-2 group-open:hidden hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent [&::-webkit-details-marker]:hidden">
+            Show {rows.length - ROWS_SHOWN} more
+          </summary>
+          <ul className={list}>{rows.slice(ROWS_SHOWN)}</ul>
+        </details>
+      ) : null}
+    </>
   );
 }

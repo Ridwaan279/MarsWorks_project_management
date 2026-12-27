@@ -23,7 +23,7 @@ import type {
   TeamView,
   WorkstreamView,
 } from "@/lib/project";
-import { BEHIND_PLAN_MIN_DAYS, behindPlanDays, type ScheduledTask } from "@/lib/schedule";
+import { LATE_AFTER_DAYS, type ScheduledTask } from "@/lib/schedule";
 import { Names, TOOLBAR_CONTROL } from "./ui";
 import { SearchBox } from "./SearchBox";
 import { taskMatcher } from "@/lib/search";
@@ -154,7 +154,7 @@ export function Timeline({
    * buttons continue to override it.
    */
   const [zoom, setZoom] = useState<Zoom>("normal");
-  const [hideDone, setHideDone] = useState(false);
+  const [hideDone, setHideDone] = useState(true);
   const [query, setQuery] = useState("");
   // Empty means every team; see TeamFilter.
   const [teamFilter, setTeamFilter] = useState<string[]>(() => initialTeamFilter(initialTeamId, teams));
@@ -471,7 +471,7 @@ export function Timeline({
           <dl className="absolute top-full right-0 z-40 mt-1.5 w-72 space-y-2.5 rounded-xl border border-line-strong bg-panel p-4 text-sm shadow-xl shadow-black/30 max-sm:right-auto max-sm:left-0">
             {viewerId ? <KeyItem swatch={{ boxShadow: BAR_GLOW, backgroundColor: "var(--color-line)" }}>Your tasks</KeyItem> : null}
             <KeyItem swatch={{ backgroundColor: "color-mix(in srgb, var(--color-danger) 40%, var(--color-bg))" }}>
-              {BEHIND_PLAN_MIN_DAYS} or more days behind plan
+              More than {LATE_AFTER_DAYS} days late
             </KeyItem>
             <KeyItem swatch={{ backgroundImage: BLOCKED_FILL }}>Blocked</KeyItem>
             <KeyItem swatch={{ boxShadow: "inset 0 0 0 1.5px var(--color-accent)" }}>
@@ -727,9 +727,8 @@ export function Timeline({
                         const blocked = task.status === "BLOCKED";
                         const barLeft = barStart * dayWidth;
                         const barRight = barLeft + width;
-                        // Running over, as the team's sheet puts it: expected to
-                        // finish a week or more after its own planned end.
-                        const lateBy = sched && !done ? behindPlanDays(sched) : 0;
+                        const lateBy = sched?.lateDays ?? 0;
+                        const note = lateBy > 0 ? `, ${lateBy} days late` : sched?.needsUpdate ? ", needs an update" : "";
                         const progress = done ? 100 : (checklistProgress(task)?.percent ?? 0);
                         const people = peopleOn(task.assigneeIds, memberById, shortNameById, viewerId);
                         const mine = people.some((p) => p.you);
@@ -744,7 +743,7 @@ export function Timeline({
                               }
                             : null;
                         const whoText = who.length > 0 ? who.join(", ") : (task.ownerLabel ?? "");
-                        const text = `${blocked ? "Blocked: " : ""}${task.title}${lateBy > 0 ? `, ${lateBy} days behind` : ""}`;
+                        const text = `${blocked ? "Blocked: " : ""}${task.title}${note}`;
                         // Written inside the bar, as the team's sheet does, when it
                         // fits; otherwise beside it -- after the bar, unless that
                         // runs off the edge and there is more room before. Work
@@ -826,7 +825,7 @@ export function Timeline({
                                 ) : null}
                                 <Link
                                   href={`/impact?task=${task.id}`}
-                                  title={`${task.key}: ${task.title}${whoText ? `\n${whoText}` : ""}\n${done ? "Done" : `Expected ${format(new Date(sched.earliestStart as unknown as string), "d MMM")} – ${format(new Date(sched.earliestFinish as unknown as string), "d MMM")}`}${lateBy > 0 ? `\n${lateBy} days behind plan` : ""}${done ? "" : `\n${spareTimeLabel(sched.slackDays)}`}`}
+                                  title={`${task.key}: ${task.title}${whoText ? `\n${whoText}` : ""}\n${done ? "Done" : `Expected ${format(new Date(sched.earliestStart as unknown as string), "d MMM")} – ${format(new Date(sched.earliestFinish as unknown as string), "d MMM")}`}${lateBy > 0 ? `\n${lateBy} days late` : ""}${done ? "" : `\n${spareTimeLabel(sched.slackDays)}`}`}
                                   style={{
                                     left: barLeft,
                                     width,
@@ -910,8 +909,8 @@ export function Timeline({
                                   >
                                     {blocked ? "Blocked: " : ""}
                                     {task.title}
-                                    {lateBy > 0 ? (
-                                      <span className="text-danger">{`, ${lateBy} days behind`}</span>
+                                    {note ? (
+                                      <span className={lateBy > 0 ? "text-danger" : "text-warning"}>{note}</span>
                                     ) : null}
                                   </span>
                                 )}

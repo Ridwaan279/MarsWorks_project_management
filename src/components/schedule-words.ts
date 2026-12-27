@@ -4,7 +4,8 @@
  * same idea is never called two names ("float" here, "slack" there).
  */
 import { format } from "date-fns";
-import { BEHIND_PLAN_MIN_DAYS, type ScheduledTask } from "@/lib/schedule";
+import type { TaskStatus } from "@/lib/domain";
+import { LATE_AFTER_DAYS, type NeedsUpdate, type ScheduledTask } from "@/lib/schedule";
 
 const day = (d: Date | string) => format(new Date(d), "d MMM");
 const days = (n: number) => `${n} ${Math.abs(n) === 1 ? "day" : "days"}`;
@@ -50,15 +51,26 @@ export function expectedReason(
   }
 }
 
-/** How "behind plan" is worked out, for a task that has a planned end. */
-export function behindPlanReason(planVarianceDays: number): string {
-  if (planVarianceDays >= BEHIND_PLAN_MIN_DAYS) {
-    return `Expected finish minus planned end. Counted from ${BEHIND_PLAN_MIN_DAYS} days.`;
-  }
-  if (planVarianceDays > 0) {
-    return `${days(planVarianceDays)} after its planned end, but under ${BEHIND_PLAN_MIN_DAYS} days doesn't count as behind.`;
-  }
-  return "Expected to finish by its planned end date.";
+/** Whether a task with a planned end is late, and why that is the answer. */
+export function lateReason(scheduled: Pick<ScheduledTask, "planVarianceDays" | "lateDays">, status: TaskStatus): string {
+  const over = scheduled.planVarianceDays ?? 0;
+  if (scheduled.lateDays > 0) return `Expected ${days(over)} after its planned end. Late means more than ${LATE_AFTER_DAYS}.`;
+  if (over <= 0) return "Expected to finish by its planned end date.";
+  if (status === "TODO" || status === "BACKLOG") return "It hasn't started, so it isn't counted as late.";
+  if (status === "IN_REVIEW") return "The work is done and waiting for review, so it isn't counted as late.";
+  return `${days(over)} after its planned end. It counts as late after more than ${LATE_AFTER_DAYS}.`;
+}
+
+/** What has been left alone, in a few words. */
+export function needsUpdateLabel(update: NeedsUpdate): string {
+  return update.why === "notStarted" ? `Due to start ${day(update.since)}` : `In review, due ${day(update.since)}`;
+}
+
+/** Why a card needs an update, and what to do about it. */
+export function needsUpdateReason(update: NeedsUpdate): string {
+  return update.why === "notStarted"
+    ? `It was due to start ${days(update.days)} ago and hasn't. If it has, move it to In progress; if not, give it new dates.`
+    : `It was due ${days(update.days)} ago and is still in review. Move it to Done, or back to In progress.`;
 }
 
 /** What the task's spare time is measured to, and what happens if it runs over. */
