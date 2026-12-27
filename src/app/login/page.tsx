@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { ALLOWED_DOMAIN, authSetup, safeNext } from "@/lib/auth/config";
 import { currentViewer } from "@/lib/auth/session";
 import { BuiltBy } from "@/components/BuiltBy";
-import { WebsiteLink } from "@/components/WebsiteLink";
+import { MARSWORKS_WEBSITE } from "@/components/WebsiteLink";
 import { RoverStage } from "@/components/rover/RoverStage";
 
 export const dynamic = "force-dynamic";
@@ -76,10 +76,22 @@ export default async function LoginPage({
               </form>
             </>
           ) : null}
+          <p className="mt-3 text-sm text-ink-2">
+            Check out{" "}
+            <a
+              href={MARSWORKS_WEBSITE}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              the team building this insane rover
+              <span className="sr-only"> (opens in a new tab)</span>
+            </a>
+            .
+          </p>
         </div>
 
         <footer className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-ink-2">
-          <WebsiteLink />
           <BuiltBy />
           <Link href="/privacy" className="rounded underline-offset-4 hover:text-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
             Privacy policy

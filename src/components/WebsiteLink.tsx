@@ -1,10 +1,10 @@
 import clsx from "clsx";
 
-const MARSWORKS_WEBSITE = "https://marsworks.sites.sheffield.ac.uk/";
+export const MARSWORKS_WEBSITE = "https://marsworks.sites.sheffield.ac.uk/";
 
 /**
- * The team's public website: in the top bar, on the sign-in page, and in the
- * account menu. `compact` is the top bar's: just the globe where the bar is
+ * The team's public website: in the top bar and the account menu. The sign-in
+ * page links to it in a sentence of its own. `compact` is the top bar's: just the globe where the bar is
  * short of room.
  */
 export function WebsiteLink({ className, compact = false }: { className?: string; compact?: boolean }) {
