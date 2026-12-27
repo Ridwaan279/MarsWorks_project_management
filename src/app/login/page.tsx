@@ -76,19 +76,31 @@ export default async function LoginPage({
               </form>
             </>
           ) : null}
-          <p className="mt-3 text-sm text-ink-2">
-            Check out{" "}
-            <a
-              href={MARSWORKS_WEBSITE}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
-              the team building this insane rover
+          <a
+            href={MARSWORKS_WEBSITE}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="meet-team group mt-6 flex items-stretch rounded-md bg-accent/14 text-[15px] leading-snug font-semibold text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+          >
+            <span className="flex-1 px-4 py-3.5 text-balance">
+              Check out the team building this insane rover
               <span className="sr-only"> (opens in a new tab)</span>
-            </a>
-            .
-          </p>
+            </span>
+            <span className="grid w-14 shrink-0 place-items-center rounded-r-md bg-accent text-on-accent transition-colors group-hover:bg-accent-hover">
+              <svg
+                viewBox="0 0 24 24"
+                className="h-6 w-6 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <path d="M7 17 17 7M8 7h9v9" />
+              </svg>
+            </span>
+          </a>
         </div>
 
         <footer className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-ink-2">

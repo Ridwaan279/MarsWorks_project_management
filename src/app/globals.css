@@ -310,6 +310,39 @@ button:not(:disabled):active {
   }
 }
 
+/* The sign-in page's way to the team's website: an orange outline, and a glow
+   that slowly swells and settles. */
+.meet-team {
+  position: relative;
+  /* Its own layer, or the glow would fall behind the page itself. */
+  isolation: isolate;
+  box-shadow: 0 0 0 1.5px var(--color-accent);
+}
+.meet-team::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 0 28px 5px color-mix(in srgb, var(--color-accent) 65%, transparent);
+  animation: meet-team 3.6s ease-in-out infinite;
+}
+.meet-team:hover::before {
+  animation: none;
+  opacity: 1;
+}
+@keyframes meet-team {
+  50% {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meet-team::before {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
 /* The rover's stage is night on Mars in both themes: its lights and dust need
    the dark. A low glow behind the planet, and a floor of haze. */
 .rover-stage {
