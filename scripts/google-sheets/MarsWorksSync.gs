@@ -18,6 +18,9 @@
  * Each task row carries the task's key (e.g. SW-4) in a "Website ID" column,
  * which this script adds. That is how a row and a task stay matched when
  * either is renamed or moved. Please do not edit that column.
+ *
+ * It also sends the weekly task reminders, which the website writes: see
+ * "weekly reminders" below, and docs/weekly-reminders.md.
  */
 
 var MARSWORKS = {
@@ -64,6 +67,9 @@ function onOpen() {
     .addItem("Show last sync", "showLastSync")
     .addSeparator()
     .addItem("Set up sync", "setup")
+    .addSeparator()
+    .addItem("Send a test reminder", "sendTestReminder")
+    .addItem("Weekly reminders", "setWeeklyReminders")
     .addToUi();
 }
 
@@ -154,6 +160,157 @@ function doPost(e) {
   if (!secret || body.secret !== secret) return json_({ ok: false, error: "Wrong secret." });
   var result = runSync_("website", Date.now());
   return json_({ ok: result.ok });
+}
+
+// ------------------------------------------------------------ weekly reminders
+
+/** Emails one person their open tasks now, whatever the weekly setting is. */
+function sendTestReminder() {
+  var ui = SpreadsheetApp.getUi();
+  var answer = promptFor_(ui, "Send a test reminder", "Email address of someone on the team list.", "");
+  if (!answer) return;
+  try {
+    var result = sendReminders_({ to: [answer] }, false);
+    ui.alert(result.sent ? "Sent" : "Nothing sent", describeReminders_(result), ui.ButtonSet.OK);
+  } catch (err) {
+    ui.alert("Could not send it", String((err && err.message) || err), ui.ButtonSet.OK);
+  }
+}
+
+/** Chooses who gets a reminder each Monday: some addresses, everyone, or nobody. */
+function setWeeklyReminders() {
+  var ui = SpreadsheetApp.getUi();
+  var props = PropertiesService.getScriptProperties();
+  var now = props.getProperty("REMIND_WHO") || "off";
+  var last = props.getProperty("LAST_REMINDERS");
+  var answer = promptFor_(
+    ui,
+    "Weekly reminders",
+    "Who gets an email of their open tasks each Monday, around 9am?\n\n" +
+      "Type addresses separated by commas, or everyone, or off." +
+      (last ? "\n\nLast sent: " + last : ""),
+    now
+  );
+  if (!answer) return;
+
+  var who = answer.trim().toLowerCase();
+  if (who !== "off") {
+    // Ask the website first, so the answer says who would really get one.
+    var check = callApp_("post", whoFrom_(who), "/api/sheets/reminders");
+    if (!check.ok) {
+      ui.alert("Could not turn it on", check.error, ui.ButtonSet.OK);
+      return;
+    }
+    var unknown = check.body.skipped.filter(function (s) {
+      return /not on the team list/.test(s.why);
+    });
+    if (unknown.length) {
+      ui.alert("Not changed", describeReminders_({ sent: 0, skipped: unknown }), ui.ButtonSet.OK);
+      return;
+    }
+    if (who === "everyone") {
+      var sure = ui.alert(
+        "Email the whole team?",
+        "Everyone with open tasks gets an email every Monday. This week that is " + check.body.messages.length + ".",
+        ui.ButtonSet.YES_NO
+      );
+      if (sure !== ui.Button.YES) return;
+    }
+  }
+
+  ScriptApp.getProjectTriggers().forEach(function (trigger) {
+    if (trigger.getHandlerFunction() === "weeklyReminders") ScriptApp.deleteTrigger(trigger);
+  });
+  props.setProperty("REMIND_WHO", who);
+  if (who !== "off") {
+    ScriptApp.newTrigger("weeklyReminders")
+      .timeBased()
+      .everyWeeks(1)
+      .onWeekDay(ScriptApp.WeekDay.MONDAY)
+      .atHour(9)
+      .nearMinute(0)
+      .inTimezone("Europe/London")
+      .create();
+  }
+  ui.alert(
+    who === "off" ? "Weekly reminders are off" : "Weekly reminders are on",
+    who === "off" ? "Nobody will be emailed." : "Every Monday, around 9am, to: " + who + ".",
+    ui.ButtonSet.OK
+  );
+}
+
+/** The Monday trigger. An error here is left to stop it: Google then emails its owner. */
+function weeklyReminders() {
+  var who = PropertiesService.getScriptProperties().getProperty("REMIND_WHO") || "off";
+  if (who !== "off") sendReminders_(whoFrom_(who), true);
+}
+
+function whoFrom_(who) {
+  if (who === "everyone") return { everyone: true };
+  return {
+    to: who.split(",").map(function (s) {
+      return s.trim();
+    }).filter(String),
+  };
+}
+
+/**
+ * Asks the website for the emails and sends them, as the Google account that
+ * authorised this script. `weekly` sends each person at most one a week, so a
+ * trigger that runs twice does not email anyone twice.
+ */
+function sendReminders_(who, weekly) {
+  var lock = LockService.getDocumentLock();
+  if (!lock.tryLock(30000)) throw new Error("Reminders are already being sent.");
+  try {
+    var response = callApp_("post", who, "/api/sheets/reminders");
+    if (!response.ok) throw new Error(response.error);
+    var props = PropertiesService.getScriptProperties();
+    var record = JSON.parse(props.getProperty("REMINDED") || "{}");
+    if (record.week !== response.body.week) record = { week: response.body.week, to: [] };
+
+    var result = { sent: 0, unsent: [], skipped: response.body.skipped };
+    var left = MailApp.getRemainingDailyQuota();
+    response.body.messages.forEach(function (m) {
+      if (weekly && record.to.indexOf(m.to) !== -1) return;
+      if (left <= 0) {
+        result.unsent.push(m.to + ": Google's daily email limit was reached");
+        return;
+      }
+      try {
+        MailApp.sendEmail({ to: m.to, subject: m.subject, body: m.text, htmlBody: m.html, name: "MarsWorks Mission Control" });
+      } catch (err) {
+        result.unsent.push(m.to + ": " + ((err && err.message) || err));
+        return;
+      }
+      left--;
+      result.sent++;
+      if (weekly) {
+        record.to.push(m.to);
+        props.setProperty("REMINDED", JSON.stringify(record));
+      }
+    });
+    if (weekly) {
+      props.setProperty("LAST_REMINDERS", new Date().toDateString() + ", " + result.sent + " email(s)" +
+        (result.unsent.length ? ", " + result.unsent.length + " could not be sent" : ""));
+      if (result.unsent.length) throw new Error("Some reminders were not sent. " + result.unsent.join("; "));
+    }
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function describeReminders_(result) {
+  var lines = [];
+  if (result.sent) lines.push(result.sent + (result.sent === 1 ? " email sent." : " emails sent."));
+  (result.skipped || []).forEach(function (s) {
+    lines.push(s.to + " " + s.why + ".");
+  });
+  (result.unsent || []).forEach(function (s) {
+    lines.push(s);
+  });
+  return lines.join("\n");
 }
 
 // ------------------------------------------------------------------------ sync
@@ -476,7 +633,7 @@ function writeRow_(target, rowNumber, op, timeZone) {
 
 // ------------------------------------------------------------------- helpers
 
-function callApp_(method, payload) {
+function callApp_(method, payload, path) {
   var props = PropertiesService.getScriptProperties();
   var url = props.getProperty("APP_URL");
   var secret = props.getProperty("SYNC_SECRET");
@@ -492,7 +649,7 @@ function callApp_(method, payload) {
   }
   var response;
   try {
-    response = UrlFetchApp.fetch(url + "/api/sheets/sync", options);
+    response = UrlFetchApp.fetch(url + (path || "/api/sheets/sync"), options);
   } catch (err) {
     return { ok: false, error: "Could not reach " + url + ": " + err };
   }

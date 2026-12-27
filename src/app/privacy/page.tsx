@@ -51,6 +51,11 @@ export default function PrivacyPage() {
           chooses guest access can see project information and member names used in
           the app. Guests can browse all teams but cannot change project records.
         </p>
+        <p>
+          We may email your university address once a week with a list of your open
+          tasks, asking you to update them. A script in the team&apos;s Google Sheet sends
+          it through the Google account of the member who runs it.
+        </p>
       </section>
 
       <section className="space-y-3" aria-labelledby="storage">

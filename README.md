@@ -136,6 +136,12 @@ The numbers are constants in `src/lib/schedule.ts`; the Sub-teams page explains
 the same rules from them. The ARC'27 deadlines come from section 2.3.1 of the
 manual and were set by `scripts/arc-calendar.ts`.
 
+## Weekly reminders
+
+The team sheet's script can email people their open tasks each Monday and ask
+them to update the status. It is off until someone turns it on from the sheet's
+**MarsWorks** menu; see [docs/weekly-reminders.md](docs/weekly-reminders.md).
+
 ## Adding tasks with AI
 
 Members can connect Claude, ChatGPT or Gemini to add tasks as themselves, or use
