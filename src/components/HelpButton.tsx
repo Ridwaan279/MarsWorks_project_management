@@ -106,6 +106,11 @@ const GUIDES: Record<string, Guide> = {
         target: "[data-tour='filters']",
       },
       {
+        heading: "See a milestone",
+        body: "Each flag is a milestone, on its date. Click one to see what it is and how long is left. A number means a few fall close together.",
+        target: "[data-tour='milestones']",
+      },
+      {
         heading: "Read a bar",
         body: "A solid bar is the task’s planned dates, in its sub-team’s colour. It carries on in a paler shade if it is running over, and in red once it is more than 10 days late. Click a task to open it on the board.",
         target: "[data-tour='chart']",

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
 import { ClosingDetails } from "./ClosingDetails";
+import { FLAG_ROW, FlagIcon, MilestoneFlags } from "./MilestoneFlags";
 import { TeamFilter } from "./TeamFilter";
 import { formatDay } from "@/lib/dates";
 import { initialTeamFilter } from "@/lib/team-filter";
@@ -66,9 +67,8 @@ type RangeKey = keyof typeof RANGES;
 const ROW_HEIGHT = 44;
 const BAR_HEIGHT = 26;
 const GROUP_HEIGHT = 34;
-const MILESTONE_HEIGHT = 36;
 const TEAM_HEIGHT = 40;
-/** The header's two bands: months, then weeks. */
+/** The header's bands: months, then weeks, then any milestones' flags. */
 const MONTH_ROW = 30;
 const WEEK_ROW = 38;
 const HEADER_HEIGHT = MONTH_ROW + WEEK_ROW;
@@ -161,35 +161,17 @@ export function Timeline({
   initialTeamId,
   viewerId,
 }: TimelineProps) {
-  /*
-   * "wide" on a desktop, as the team asked for; "compact" on a phone.
-   *
-   * At 16px a day, a 250px-wide chart shows about two weeks, so a task that
-   * runs a month has no visible end and the chart reads as a wall of bars.
-   * 5px a day fits about seven weeks in the same space, which is enough to
-   * see where a bar stops. Still a normal state variable, so the density
-   * buttons continue to override it.
-   */
-  const [zoom, setZoom] = useState<Zoom>("wide");
+  const [zoom, setZoom] = useState<Zoom>("normal");
   const [hideDone, setHideDone] = useState(true);
   const [query, setQuery] = useState("");
   // Empty means every team; see TeamFilter.
   const [teamFilter, setTeamFilter] = useState<string[]>(() => initialTeamFilter(initialTeamId, teams));
   const [range, setRange] = useState<RangeKey>("current");
-  /** Sections folded down to one line: sub-team ids, or "milestones". */
+  /** Ids of the sub-teams folded down to one line. */
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const dayWidth = ZOOM[zoom];
   const narrow = useNarrow();
   const RAIL = narrow ? RAIL_NARROW : RAIL_WIDE;
-
-  // Applied once, when the viewport width first becomes known. Guarded so it
-  // never undoes a density the reader picked themselves.
-  const zoomDefaulted = useRef(false);
-  useEffect(() => {
-    if (zoomDefaulted.current || !narrow) return;
-    zoomDefaulted.current = true;
-    setZoom("compact");
-  }, [narrow]);
 
   /*
    * The width the chart has to fill. Without it a short range left the grid
@@ -362,7 +344,6 @@ export function Timeline({
     [milestones, start, totalDays],
   );
 
-  const sections = ["milestones", ...grouped.map((g) => g.team.id)];
   const allFolded = grouped.length > 0 && grouped.every((g) => folded.has(g.team.id));
   const toggle = (id: string) =>
     setFolded((now) => {
@@ -493,7 +474,7 @@ export function Timeline({
             <KeyItem swatch={{ backgroundColor: LATE_FILL }}>More than {LATE_AFTER_DAYS} days late</KeyItem>
             <KeyItem swatch={{ backgroundImage: BLOCKED_FILL }}>Blocked</KeyItem>
             <KeyItem swatch={{ border: "1.5px dashed var(--color-text-muted)" }}>No end date, so this is a guess</KeyItem>
-            <KeyItem swatch={{ backgroundColor: "var(--color-milestone)" }}>Milestone</KeyItem>
+            <KeyItem icon={<FlagIcon className="mx-auto h-4 w-4 text-milestone" />}>Milestone. Click it to see what it is</KeyItem>
             <KeyItem swatch={{ backgroundColor: "var(--color-today)", width: 2, marginInline: 11 }}>Today</KeyItem>
             <KeyItem swatch={{ backgroundColor: periodTint("holiday", 40) }}>University holidays</KeyItem>
             <KeyItem swatch={{ backgroundColor: periodTint("exams", 40) }}>Exams</KeyItem>
@@ -519,7 +500,7 @@ export function Timeline({
           >
             <div
               className="sticky top-0 z-30 flex border-b border-line bg-canvas"
-              style={{ height: HEADER_HEIGHT }}
+              style={{ height: HEADER_HEIGHT + (milestonesInView.length > 0 ? FLAG_ROW : 0) }}
             >
               <div
                 className="sticky left-0 z-20 flex shrink-0 items-end justify-between gap-2 border-r border-line bg-canvas px-3 pb-2 text-sm font-medium text-ink-2"
@@ -529,7 +510,7 @@ export function Timeline({
                 {narrow ? null : (
                   <button
                     type="button"
-                    onClick={() => setFolded(allFolded ? new Set() : new Set(sections))}
+                    onClick={() => setFolded(allFolded ? new Set() : new Set(grouped.map((g) => g.team.id)))}
                     className="mr-auto ml-3 rounded text-sm font-medium text-ink underline decoration-ink-3 underline-offset-4 hover:decoration-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     {allFolded ? "Show every task" : "Sub-teams only"}
@@ -584,6 +565,16 @@ export function Timeline({
                     </div>
                   );
                 })}
+                {milestonesInView.length > 0 ? (
+                  <MilestoneFlags
+                    placed={milestonesInView}
+                    dayWidth={dayWidth}
+                    chartWidth={chartWidth}
+                    railWidth={RAIL}
+                    today={todayDays}
+                    top={HEADER_HEIGHT}
+                  />
+                ) : null}
               </div>
             </div>
 
@@ -631,67 +622,6 @@ export function Timeline({
                   className="absolute inset-y-0 w-0.5 bg-today"
                 />
               </div>
-
-              {milestonesInView.length > 0 ? (
-                <div className="relative z-10">
-                  <Row
-                    height={TEAM_HEIGHT}
-                    chartWidth={chartWidth}
-                    railWidth={RAIL}
-                    tone="team"
-                    accent="var(--color-milestone)"
-                    rail={<SectionToggle name="Milestones" count={narrow ? "" : `${milestonesInView.length}`} open={!folded.has("milestones")} onToggle={() => toggle("milestones")} />}
-                  >
-                    {folded.has("milestones")
-                      ? milestonesInView.map(({ milestone, offset }) => (
-                          <span
-                            key={milestone.id}
-                            title={`${milestone.name}, ${formatDay(milestone.targetDate, "d MMM yyyy")}`}
-                            className="absolute top-1/2 h-3.5 w-3.5 -translate-1/2 rotate-45 rounded-[2px] bg-milestone"
-                            style={{ left: offset * dayWidth }}
-                          />
-                        ))
-                      : null}
-                  </Row>
-                  {folded.has("milestones")
-                    ? null
-                    : milestonesInView.map(({ milestone, offset }) => {
-                        const past = offset < todayDays;
-                        const left = offset * dayWidth;
-                        return (
-                          <Row
-                            key={milestone.id}
-                            height={narrow ? ROW_HEIGHT : MILESTONE_HEIGHT}
-                            chartWidth={chartWidth}
-                            railWidth={RAIL}
-                            tone="task"
-                            accent="var(--color-milestone)"
-                            rail={
-                              <span
-                                title={milestone.name}
-                                className={clsx("flex w-full items-center gap-3 pr-3 pl-4 text-[13px] leading-[17px]", past ? "text-ink-2" : "font-medium text-ink")}
-                              >
-                                <span className="line-clamp-2 min-w-0 flex-1 text-pretty">{milestone.name}</span>
-                                {narrow ? null : (
-                                  <span className="shrink-0 text-ink-2 tabular-nums">{past ? "Passed" : daysAway(offset - todayDays)}</span>
-                                )}
-                              </span>
-                            }
-                          >
-                            <span
-                              className={clsx(
-                                "absolute top-1/2 grid -translate-y-1/2 place-items-center rounded-[4px] bg-milestone px-2 text-[13px] font-semibold whitespace-nowrap text-canvas tabular-nums",
-                                past && "opacity-55",
-                              )}
-                              style={{ height: BAR_HEIGHT, ...(left > chartWidth - 70 ? { right: chartWidth - left } : { left }) }}
-                            >
-                              {formatDay(milestone.targetDate, "d MMM")}
-                            </span>
-                          </Row>
-                        );
-                      })}
-                </div>
-              ) : null}
 
               {grouped.length === 0 ? (
                 <p className="sticky left-0 z-10 border-r border-line bg-canvas px-3 py-8 text-sm text-ink-2" style={{ width: RAIL }}>No tasks match these filters.</p>
@@ -871,7 +801,6 @@ function SectionToggle({ name, count, late = 0, open, onToggle }: { name: string
   );
 }
 
-const daysAway = (days: number) => (days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`);
 const shortDate = (date: Date) => formatDay(date, "d MMM");
 
 /**
@@ -993,10 +922,12 @@ function Bar({
   );
 }
 
-function KeyItem({ swatch, children }: { swatch: React.CSSProperties; children: React.ReactNode }) {
+function KeyItem({ swatch, icon, children }: { swatch?: React.CSSProperties; icon?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="flex items-start gap-3">
-      <dt aria-hidden className="mt-0.5 h-4 w-6 shrink-0 rounded-[3px]" style={swatch} />
+      <dt aria-hidden className="mt-0.5 h-4 w-6 shrink-0 rounded-[3px]" style={swatch}>
+        {icon}
+      </dt>
       <dd className="text-ink text-pretty">{children}</dd>
     </div>
   );
