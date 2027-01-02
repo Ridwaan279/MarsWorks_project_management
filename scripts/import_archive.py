@@ -8,6 +8,9 @@ the Node side, not this. What is worth keeping here is the *column mapping* --
 which field in each team's planner becomes which canonical field -- because
 that mapping is the thing the sync has to agree with.
 
+The Electrical team's dashboard is no longer in archive/; its tasks are already
+in seed-data.json. Running this again needs a copy of that file put back first.
+
     pip install openpyxl && python3 scripts/import_archive.py
 """
 

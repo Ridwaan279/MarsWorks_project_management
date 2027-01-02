@@ -82,7 +82,7 @@ them and writes `prisma/seed-data.json`:
 | --- | --- |
 | `Master Timeline ... .xlsx` | Operations and Software tasks, and the five project milestones |
 | `Mechanical_Gantt chart.xlsx` | The WBS workstreams and 37 Mechanical tasks |
-| `Electrical Project Dashboard.xlsx` | 11 Electronics tasks with lifecycle stages and checklist sub-tasks |
+| The Electrical team's dashboard (no longer kept here) | 11 Electronics tasks with lifecycle stages and checklist sub-tasks |
 | `MarsWorks_Team_Structure_....docx` | The six sub-teams and the cross-team dependency map |
 
 That importer is a one-off migration tool, but the **column mapping it encodes
