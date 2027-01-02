@@ -102,12 +102,12 @@ const GUIDES: Record<string, Guide> = {
       },
       {
         heading: "Narrow it down",
-        body: "Filter to a single sub-team, show completed work, or change the zoom to fit more weeks on screen. Key explains the colours.",
+        body: "Filter to a single sub-team, show completed work, or change the zoom to fit more weeks on screen. Click a sub-team’s name to fold it away. Key explains the colours.",
         target: "[data-tour='filters']",
       },
       {
         heading: "Read a bar",
-        body: "Each bar is coloured by the sub-team that owns it, and the filled part is progress. Red means more than 10 days late. An orange outline means no spare time: if it runs late, so does the work after it.",
+        body: "A solid bar is the task’s planned dates, in its sub-team’s colour. It carries on in a paler shade if it is running over, and in red once it is more than 10 days late. Click a task to open it on the board.",
         target: "[data-tour='chart']",
       },
     ],

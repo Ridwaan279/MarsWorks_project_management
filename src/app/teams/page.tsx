@@ -41,20 +41,20 @@ export default async function TeamsPage() {
     .map((task) => ({ task, days: scheduled(task.id)?.lateDays ?? 0 }))
     .filter((row) => row.days > 0)
     .sort((a, b) => b.days - a.days)
-    .map(({ task, days }) => row(task, "/impact", <span className="font-medium text-danger">{days} days late</span>));
+    .map(({ task, days }) => row(task, <span className="font-medium text-danger">{days} days late</span>));
   const stale = openTasks
     .flatMap((task) => {
       const update = scheduled(task.id)?.needsUpdate;
       return update ? [{ task, update }] : [];
     })
     .sort((a, b) => b.update.days - a.update.days)
-    .map(({ task, update }) => row(task, "/board", <span className="text-ink-2">{needsUpdateLabel(update)}</span>));
+    .map(({ task, update }) => row(task, <span className="text-ink-2">{needsUpdateLabel(update)}</span>));
 
-  function row(task: (typeof openTasks)[number], page: string, value: React.ReactNode) {
+  function row(task: (typeof openTasks)[number], value: React.ReactNode) {
     return (
       <TaskRow
         key={task.id}
-        href={`${page}?task=${task.id}`}
+        href={`/board?task=${task.id}`}
         colour={teamById.get(task.teamId)!.colour}
         title={task.title}
         detail={`${teamById.get(task.teamId)!.name}, ${STATUS_LABEL[task.status].toLowerCase()}`}
@@ -76,7 +76,7 @@ export default async function TeamsPage() {
 
       <section className="mt-8">
         <div data-tour="table" className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-[15px]">
+          <table className="w-full min-w-[780px] text-[15px]">
             <caption className="sr-only">
               Progress, open work and schedule position for each sub-team
             </caption>
@@ -89,7 +89,6 @@ export default async function TeamsPage() {
                 <th scope="col" className="px-4 py-2.5 text-right font-medium">Late</th>
                 <th scope="col" className="px-4 py-2.5 text-right font-medium">Blocked</th>
                 <th scope="col" className="px-4 py-2.5 text-right font-medium">Need an update</th>
-                <th scope="col" className="px-4 py-2.5 text-right font-medium">No end date</th>
                 <th scope="col" className="py-2.5 pl-4 text-right font-medium" title="When the team's last open task is expected to finish">Expected finish</th>
               </tr>
             </thead>
@@ -134,7 +133,6 @@ export default async function TeamsPage() {
                     <Count value={health.lateTasks} tone="text-danger" />
                     <Count value={health.blocked} tone="text-danger" />
                     <Count value={health.staleTasks} tone="text-warning" />
-                    <Count value={health.undatedTasks} tone="text-warning" />
                     <td className="py-3 pl-4 text-right tabular-nums">
                       {health.forecastFinish
                         ? format(health.forecastFinish, "d MMM")
@@ -149,20 +147,23 @@ export default async function TeamsPage() {
 
         {/* The whole of the rule, in the order you need it: see the top of
             lib/schedule.ts. */}
-        <dl className="mt-6 grid gap-x-16 gap-y-4 text-sm sm:grid-cols-2">
-          <Meaning term="Late">
-            Started, and more than {LATE_AFTER_DAYS} days past its end date. A task with no end date is never late,
-            and never makes another task or a sub-team late.
-          </Meaning>
-          <Meaning term="Behind schedule">
-            {BEHIND_MIN_TASKS} or more late tasks that make up at least a quarter of the sub-team&rsquo;s open work.
-          </Meaning>
-          <Meaning term="Needs an update">
-            Still in To do or Backlog more than {STALE_AFTER_DAYS} days after its start date, or in review that long
-            past its end date. Never counted as late.
-          </Meaning>
-          <Meaning term="At risk">Something is late or blocked, but not enough to be behind schedule.</Meaning>
-        </dl>
+        <div className="mt-8 grid rounded-lg border border-line bg-panel sm:grid-cols-2 sm:divide-x sm:divide-line max-sm:divide-y max-sm:divide-line">
+          <Meanings title="What a task can be">
+            <Meaning term="Late" tone="text-danger">
+              Started, and more than {LATE_AFTER_DAYS} days past its end date. With no end date, it is never late.
+            </Meaning>
+            <Meaning term="Needs an update" tone="text-warning">
+              Still in To do or Backlog more than {STALE_AFTER_DAYS} days after its start date, or in review that long past its end date.
+            </Meaning>
+          </Meanings>
+          <Meanings title="What a sub-team can be">
+            <Meaning term="On track" tone="text-success">Nothing is late or blocked.</Meaning>
+            <Meaning term="At risk" tone="text-warning">Something is late or blocked, but not enough to be behind.</Meaning>
+            <Meaning term="Behind schedule" tone="text-danger">
+              {BEHIND_MIN_TASKS} or more late tasks, making up at least a quarter of its open work.
+            </Meaning>
+          </Meanings>
+        </div>
       </section>
 
       {/* min-w-0 on each child: a grid item defaults to min-width:auto, so a
@@ -260,11 +261,21 @@ function Count({ value, tone }: { value: number; tone: string }) {
   );
 }
 
-function Meaning({ term, children }: { term: string; children: React.ReactNode }) {
+function Meanings({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div>
-      <dt className="font-semibold">{term}</dt>
-      <dd className="mt-0.5 text-ink-2 text-pretty">{children}</dd>
+    <div className="px-5 py-4">
+      <h2 className="text-[15px] font-bold">{title}</h2>
+      <dl className="mt-3 space-y-3 text-sm">{children}</dl>
+    </div>
+  );
+}
+
+/** A word from the table, in the colour it has there, and what it means. */
+function Meaning({ term, tone, children }: { term: string; tone: string; children: React.ReactNode }) {
+  return (
+    <div className="gap-4 md:flex">
+      <dt className={clsx("shrink-0 font-semibold md:w-32", tone)}>{term}</dt>
+      <dd className="text-ink-2 text-pretty">{children}</dd>
     </div>
   );
 }

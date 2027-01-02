@@ -6,7 +6,7 @@ import clsx from "clsx";
 import { TeamFilter } from "./TeamFilter";
 import { initialTeamFilter } from "@/lib/team-filter";
 import { checklistProgress } from "@/lib/progress";
-import { academicBands, academicWeeks, type PeriodKind } from "@/lib/academic";
+import { academicWeeks, type PeriodKind } from "@/lib/academic";
 import { format } from "date-fns";
 import {
   addDays,
@@ -61,58 +61,72 @@ const RANGES = {
 } as const;
 type RangeKey = keyof typeof RANGES;
 
-const ROW_HEIGHT = 34;
-const GROUP_HEIGHT = 28;
-const TEAM_HEIGHT = 36;
-/** The header's three bands: university periods, weeks, milestones. */
-const TERM_ROW = 24;
-const WEEK_ROW = 34;
-const MILESTONE_ROW = 22;
-const HEADER_HEIGHT = TERM_ROW + WEEK_ROW + MILESTONE_ROW;
-/** Roughly how wide a character of a bar's 12px label is, to tell if it fits. */
-const CHAR_WIDTH = 6.4;
+/** Tall enough for a task's name on two lines beside its bar. */
+const ROW_HEIGHT = 44;
+const BAR_HEIGHT = 26;
+const GROUP_HEIGHT = 34;
+const MILESTONE_HEIGHT = 36;
+const TEAM_HEIGHT = 40;
+/** The header's two bands: months, then weeks. */
+const MONTH_ROW = 30;
+const WEEK_ROW = 38;
+const HEADER_HEIGHT = MONTH_ROW + WEEK_ROW;
+/** Roughly how wide a character of a bar's 13px label is, to tell if it fits. */
+const CHAR_WIDTH = 6.9;
+/** Words on a solid bar. Every sub-team colour, and the red, takes dark text in either theme. */
+const ON_BAR = "#14110f";
 
 /**
- * Each kind of week's colour. As in the team's own rover timeline, holidays
- * and exams stand out from teaching weeks at a glance; teaching weeks are
- * left plain and only alternate faintly, like spreadsheet columns.
+ * Each kind of week's colour. Holidays and exams stand out from teaching weeks
+ * at a glance; teaching weeks are left plain.
  */
 const PERIOD_COLOUR: Record<PeriodKind, string | null> = {
   welcome: "var(--color-information)",
   teaching: null,
   holiday: "var(--color-success)",
   exams: "var(--color-warning)",
-  season: "var(--color-accent)",
+  season: null,
 };
-/**
- * Blocked work is striped grey, echoing the dark "can't happen" blocks in the
- * team's sheet. Stripes rather than a flat grey, which a grey-ish sub-team
- * colour (Operations) could be mistaken for.
- */
+/** Hatched grey, which no sub-team colour can be mistaken for. */
 const BLOCKED_FILL =
-  "repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text-muted) 45%, var(--color-bg)) 0 5px, color-mix(in srgb, var(--color-text-muted) 22%, var(--color-bg)) 5px 10px)";
+  "repeating-linear-gradient(135deg, color-mix(in srgb, var(--color-text-muted) 52%, var(--color-bg)) 0 5px, color-mix(in srgb, var(--color-text-muted) 30%, var(--color-bg)) 5px 10px)";
+/** From a late task's end date until now. Light enough in both themes for dark text. */
+const LATE_FILL = "color-mix(in srgb, var(--color-danger) 70%, white)";
+/** Running past its end date, but not by enough to be late. */
+const overFill = (colour: string) => `color-mix(in srgb, ${colour} 68%, white)`;
 
 /** The glow on the viewer's own bars; see --glow-mine-halo in globals.css. */
 const BAR_GLOW = "var(--glow-mine-halo)";
-/** The no-spare-time outline, a pixel clear of the bar. */
-const CRITICAL_RING = "0 0 0 1px var(--color-bg), 0 0 0 2px var(--color-accent)";
 const periodTint = (kind: PeriodKind | null, strength: number) => {
   const colour = kind ? PERIOD_COLOUR[kind] : null;
   return colour ? `color-mix(in srgb, ${colour} ${strength}%, transparent)` : undefined;
 };
+
+/**
+ * Where a task's bar is drawn. It runs from its planned start to its planned
+ * end, and on from there if it is expected to finish later: that second part
+ * is what `due` splits off. A task with no end date is only a guess.
+ */
+function barOf(task: TaskView, sched: ScheduledTask): { from: Date; due: Date; to: Date } {
+  const start = new Date(sched.earliestStart as unknown as string);
+  const finish = new Date(sched.earliestFinish as unknown as string);
+  if (task.status === "DONE" || !task.plannedEnd) return { from: start, due: finish, to: finish };
+  const due = new Date(task.plannedEnd);
+  const planned = task.plannedStart ? new Date(task.plannedStart) : start;
+  const from = planned < start ? planned : start;
+  return { from: from < due ? from : due, due, to: finish > due ? finish : due };
+}
+
 /** How much of the recent past is in view when the chart opens. */
-const LEAD_DAYS = 7;
-/** Longest a bar's label may run before it truncates. */
-const LABEL_MAX = 340;
+const LEAD_DAYS = 14;
 /**
  * Width of the frozen task-name column.
  *
- * 240px of a 390px phone leaves about 150px of actual chart, which is not a
- * timeline. The narrow value trades full task names (they truncate) for a
- * chart wide enough to read, which is the reason to open this page at all.
+ * Wide enough to read a task's whole name, which a bar has no room for. On a
+ * phone it takes what it can while leaving enough chart to be a timeline.
  */
-const RAIL_WIDE = 360;
-const RAIL_NARROW = 144;
+const RAIL_WIDE = 420;
+const RAIL_NARROW = 152;
 
 /**
  * True on phone-width viewports.
@@ -159,6 +173,8 @@ export function Timeline({
   // Empty means every team; see TeamFilter.
   const [teamFilter, setTeamFilter] = useState<string[]>(() => initialTeamFilter(initialTeamId, teams));
   const [range, setRange] = useState<RangeKey>("current");
+  /** Sections folded down to one line: sub-team ids, or "milestones". */
+  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const dayWidth = ZOOM[zoom];
   const narrow = useNarrow();
   const RAIL = narrow ? RAIL_NARROW : RAIL_WIDE;
@@ -258,9 +274,9 @@ export function Timeline({
 
   const chartWidth = totalDays * dayWidth;
 
-  /** The university's weeks and periods across the chart; see lib/academic. */
+  /** The university's weeks across the chart; see lib/academic. */
   const weeks = useMemo(() => academicWeeks(start, totalDays), [start, totalDays]);
-  const bands = useMemo(() => academicBands(start, totalDays), [start, totalDays]);
+  const months = useMemo(() => monthsAcross(start, totalDays), [start, totalDays]);
   /** Where a week's column starts and how wide it is, clipped to the chart. */
   const weekBox = (offset: number) => {
     const from = Math.max(offset, 0);
@@ -270,13 +286,13 @@ export function Timeline({
   /** Team -> workstream -> tasks, keeping the shape uniform for teams with no
    *  workstreams so rows line up between the rail and the chart. */
   const grouped = useMemo(() => {
+    const startOf = (t: TaskView) => {
+      const sched = scheduled[t.id];
+      return sched ? barOf(t, sched).from.getTime() : Infinity;
+    };
     const byStart = (a: TaskView, b: TaskView) => {
-      const sa = scheduled[a.id]?.earliestStart;
-      const sb = scheduled[b.id]?.earliestStart;
-      return (
-        new Date(sa as unknown as string).getTime() -
-        new Date(sb as unknown as string).getTime()
-      );
+      const [sa, sb] = [startOf(a), startOf(b)];
+      return sa === sb ? 0 : sa - sb;
     };
     return teams
       .map((team) => {
@@ -321,47 +337,46 @@ export function Timeline({
         for (const task of teamTasks) {
           const sched = scheduled[task.id];
           if (!sched) continue;
-          spanStart = Math.min(spanStart, new Date(sched.earliestStart as unknown as string).getTime());
-          spanEnd = Math.max(spanEnd, new Date(sched.earliestFinish as unknown as string).getTime());
+          const bar = barOf(task, sched);
+          spanStart = Math.min(spanStart, bar.from.getTime());
+          spanEnd = Math.max(spanEnd, bar.to.getTime());
         }
         const span = Number.isFinite(spanStart) ? { from: new Date(spanStart), to: new Date(spanEnd) } : null;
 
-        return { team, groups, count: teamTasks.length, span };
+        const late = teamTasks.filter((t) => (scheduled[t.id]?.lateDays ?? 0) > 0).length;
+        return { team, groups, count: teamTasks.length, late, span };
       })
       .filter((g) => g.count > 0);
   }, [teams, visible, workstreams, scheduled]);
 
-  /**
-   * Milestones inside the visible range, each with the pixel room available
-   * before the next one. Labels are truncated to that width so two milestones
-   * a few days apart do not print over each other.
-   */
-  const milestonesInView = useMemo(() => {
-    const inRange = milestones
-      .map((milestone) => ({
-        milestone,
-        offset: daysBetween(start, new Date(milestone.targetDate)),
-      }))
-      .filter((m) => m.offset >= 0 && m.offset <= totalDays)
-      .sort((a, b) => a.offset - b.offset);
+  /** Milestones inside the visible range, soonest first. */
+  const milestonesInView = useMemo(
+    () =>
+      milestones
+        .map((milestone) => ({ milestone, offset: daysBetween(start, new Date(milestone.targetDate)) }))
+        .filter((m) => m.offset >= 0 && m.offset <= totalDays)
+        .sort((a, b) => a.offset - b.offset),
+    [milestones, start, totalDays],
+  );
 
-    return inRange.map((m, i) => {
-      const next = inRange[i + 1];
-      const gap = next ? (next.offset - m.offset) * dayWidth - 6 : chartWidth - m.offset * dayWidth;
-      return { ...m, room: gap };
+  const sections = ["milestones", ...grouped.map((g) => g.team.id)];
+  const allFolded = grouped.length > 0 && grouped.every((g) => folded.has(g.team.id));
+  const toggle = (id: string) =>
+    setFolded((now) => {
+      const next = new Set(now);
+      if (!next.delete(id)) next.add(id);
+      return next;
     });
-  }, [milestones, start, totalDays, dayWidth, chartWidth]);
 
-  const todayOffset = daysBetween(start, today) * dayWidth;
+  const todayDays = daysBetween(start, today);
+  const todayOffset = todayDays * dayWidth;
 
   /*
    * Open on today rather than on the left edge of the range.
    *
-   * The range starts weeks before now so that work already under way has its
-   * run-up visible, but that means the first screenful is empty history --
-   * and on a phone, where only about 250px of chart fits, the bars can be
-   * entirely off-screen with nothing to suggest scrolling right. A week of
-   * lead-in keeps the immediate past in view without burying the present.
+   * The range starts weeks before now, so opening at its left edge would show
+   * mostly finished history. Two weeks of lead-in keeps the immediate past in
+   * view without burying the present.
    */
   const chartRef = useRef<HTMLDivElement>(null);
   const scrolledRef = useRef(false);
@@ -470,27 +485,15 @@ export function Timeline({
           </summary>
           <dl className="absolute top-full right-0 z-40 mt-1.5 w-72 space-y-2.5 rounded-xl border border-line-strong bg-panel p-4 text-sm shadow-xl shadow-black/30 max-sm:right-auto max-sm:left-0">
             {viewerId ? <KeyItem swatch={{ boxShadow: BAR_GLOW, backgroundColor: "var(--color-line)" }}>Your tasks</KeyItem> : null}
-            <KeyItem swatch={{ backgroundColor: "color-mix(in srgb, var(--color-danger) 40%, var(--color-bg))" }}>
-              More than {LATE_AFTER_DAYS} days late
-            </KeyItem>
+            <KeyItem swatch={{ backgroundColor: "var(--team-electronics)" }}>Planned dates, in the sub-team&apos;s colour</KeyItem>
+            <KeyItem swatch={{ backgroundColor: overFill("var(--team-electronics)") }}>Running past its end date</KeyItem>
+            <KeyItem swatch={{ backgroundColor: LATE_FILL }}>More than {LATE_AFTER_DAYS} days late</KeyItem>
             <KeyItem swatch={{ backgroundImage: BLOCKED_FILL }}>Blocked</KeyItem>
-            <KeyItem swatch={{ boxShadow: "inset 0 0 0 1.5px var(--color-accent)" }}>
-              No spare time: if it runs late, so does what follows
-            </KeyItem>
-            <KeyItem swatch={{ border: "1.5px dashed var(--color-text-muted)" }}>Where it was planned to be</KeyItem>
+            <KeyItem swatch={{ border: "1.5px dashed var(--color-text-muted)" }}>No end date, so this is a guess</KeyItem>
+            <KeyItem swatch={{ backgroundColor: "var(--color-milestone)" }}>Milestone</KeyItem>
+            <KeyItem swatch={{ backgroundColor: "var(--color-today)", width: 2, marginInline: 11 }}>Today</KeyItem>
             <KeyItem swatch={{ backgroundColor: periodTint("holiday", 40) }}>University holidays</KeyItem>
             <KeyItem swatch={{ backgroundColor: periodTint("exams", 40) }}>Exams</KeyItem>
-            <KeyItem swatch={{ backgroundColor: "var(--color-today)", width: 2, marginInline: 11 }}>Today</KeyItem>
-            <KeyItem
-              swatch={{
-                width: 2,
-                marginInline: 11,
-                backgroundImage: "linear-gradient(var(--color-milestone) 60%, transparent 60%)",
-                backgroundSize: "2px 5px",
-              }}
-            >
-              Milestone
-            </KeyItem>
           </dl>
         </details>
       </div>
@@ -524,84 +527,64 @@ export function Timeline({
                 style={{ width: RAIL }}
               >
                 <span>Task</span>
+                {narrow ? null : (
+                  <button
+                    type="button"
+                    onClick={() => setFolded(allFolded ? new Set() : new Set(sections))}
+                    className="mr-auto ml-3 rounded text-sm font-medium text-ink underline decoration-ink-3 underline-offset-4 hover:decoration-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    {allFolded ? "Show every task" : "Sub-teams only"}
+                  </button>
+                )}
                 {narrow ? null : <span className="w-28 text-right">Assigned to</span>}
               </div>
               <div className="relative shrink-0" style={{ width: chartWidth }}>
-                {/* University periods. Each name sticks just past the frozen
-                    column while its period is on screen. overflow: clip, not
-                    hidden -- hidden would make each band its own scroll box
-                    and stop the name sticking. */}
-                {bands.map((band) => (
+                {/* Each name sticks just past the frozen column while its
+                    month is on screen. overflow: clip, not hidden -- hidden
+                    would make each month its own scroll box and stop it. */}
+                {months.map((month) => (
                   <div
-                    key={`band-${band.offset}`}
-                    className="absolute top-0 overflow-clip border-l border-line"
-                    style={{
-                      left: band.offset * dayWidth,
-                      width: band.days * dayWidth,
-                      height: TERM_ROW,
-                      backgroundColor: periodTint(band.kind, 26),
-                    }}
+                    key={`month-${month.offset}`}
+                    className="absolute top-0 overflow-clip border-l border-line-strong"
+                    style={{ left: month.offset * dayWidth, width: month.days * dayWidth, height: MONTH_ROW }}
                   >
                     <span
-                      className="sticky inline-block px-2 text-[12px] leading-6 font-semibold whitespace-nowrap text-ink"
+                      className="sticky inline-block px-2 text-sm leading-[30px] font-bold whitespace-nowrap text-ink"
                       style={{ left: RAIL }}
                     >
-                      {band.name}
+                      {format(month.first, month.days * dayWidth < 90 ? "MMM" : "MMMM yyyy")}
                     </span>
                   </div>
                 ))}
-                {/* One cell per week, named as the team counts them: "Wk 3",
-                    "Hol 2", "Exam 1", with the Monday's date beneath. */}
-                {weeks.map((week, i) => (
-                  <div
-                    key={`week-${week.offset}`}
-                    title={`${week.long || "Week"}, week of ${format(week.monday, "d MMM yyyy")}`}
-                    className={clsx(
-                      "absolute overflow-hidden border-t border-l border-line/70",
-                      zoom === "compact" ? "px-1" : "px-1.5",
-                    )}
-                    style={{
-                      ...weekBox(week.offset),
-                      top: TERM_ROW,
-                      height: WEEK_ROW,
-                      backgroundColor:
-                        periodTint(week.kind, 16) ??
-                        (i % 2 ? "color-mix(in srgb, var(--color-text) 3%, transparent)" : undefined),
-                    }}
-                  >
-                    <span className="block truncate pt-0.5 text-[11px] leading-[15px] font-semibold text-ink">
-                      {(zoom === "compact" ? week.short : week.label) || "\u00a0"}
-                    </span>
-                    <span className="block truncate text-[11px] leading-[13px] text-ink-2 tabular-nums">
-                      {format(week.monday, zoom === "compact" ? "d/M" : "d MMM")}
-                    </span>
-                  </div>
-                ))}
-                <span
-                  style={{ left: todayOffset, top: TERM_ROW + WEEK_ROW + 3 }}
-                  className="absolute z-10 -translate-x-1/2 rounded-[3px] bg-today px-1.5 text-[11px] leading-4 font-semibold text-canvas"
-                >
-                  Today
-                </span>
-                {/* The chip is tinted from the milestone hue so that it and
-                    the rule below it plainly belong to the same marker. */}
-                {milestonesInView.map(({ milestone, offset, room }) => (
-                  <span
-                    key={milestone.id}
-                    title={`${milestone.name}, ${format(new Date(milestone.targetDate), "d MMM yyyy")}`}
-                    style={{
-                      left: offset * dayWidth - 5,
-                      top: TERM_ROW + WEEK_ROW + 2,
-                      maxWidth: Math.max(room, 18),
-                      backgroundColor:
-                        "color-mix(in srgb, var(--color-milestone) 16%, var(--color-bg))",
-                    }}
-                    className="absolute flex items-center gap-1 truncate rounded px-1 text-[11px] leading-[17px] text-milestone"
-                  >
-                    <span aria-hidden className="h-1.5 w-1.5 shrink-0 rotate-45 bg-milestone" />
-                    <span className="truncate">{milestone.name}</span>
-                  </span>
-                ))}
+                {/* One cell per week: the Monday's date, and the week as the
+                    university counts it. This week is filled in. */}
+                {weeks.map((week) => {
+                  const current = todayDays >= week.offset && todayDays < week.offset + 7;
+                  return (
+                    <div
+                      key={`week-${week.offset}`}
+                      title={`${week.long || "Week"}, week of ${format(week.monday, "d MMM yyyy")}`}
+                      className={clsx(
+                        "absolute overflow-hidden border-t border-l border-line",
+                        zoom === "compact" ? "px-1" : "px-2",
+                        current ? "text-canvas" : "text-ink",
+                      )}
+                      style={{
+                        ...weekBox(week.offset),
+                        top: MONTH_ROW,
+                        height: WEEK_ROW,
+                        backgroundColor: current ? "var(--color-today)" : periodTint(week.kind, 22),
+                      }}
+                    >
+                      <span className="block truncate pt-1 text-[13px] leading-4 font-semibold tabular-nums">
+                        {format(week.monday, "d")}
+                      </span>
+                      <span className={clsx("block truncate text-[11px] leading-[14px]", current ? "" : "text-ink-2")}>
+                        {(zoom === "compact" ? week.short : week.label) || "\u00a0"}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -613,35 +596,20 @@ export function Timeline({
                 className="pointer-events-none absolute inset-y-0 z-0"
                 style={{ left: RAIL, width: chartWidth }}
               >
-                {/* Holidays and exams tint their weeks all the way down, and
-                    teaching weeks alternate faintly, like the team's sheet. */}
-                {weeks.map((week, i) => {
-                  const tint =
-                    periodTint(week.kind, 8) ??
-                    (i % 2 ? "color-mix(in srgb, var(--color-text) 2.5%, transparent)" : undefined);
-                  return tint ? (
+                {/* Holidays and exams tint their weeks all the way down. */}
+                {weeks.map((week) => (
+                  <span
+                    key={`wk-${week.offset}`}
+                    className={clsx("absolute inset-y-0", week.offset > 0 && "border-l border-line/50")}
+                    style={{ ...weekBox(week.offset), backgroundColor: periodTint(week.kind, 7) }}
+                  />
+                ))}
+                {months
+                  .filter((month) => month.offset > 0)
+                  .map((month) => (
                     <span
-                      key={`wk-${week.offset}`}
-                      className="absolute inset-y-0"
-                      style={{ ...weekBox(week.offset), backgroundColor: tint }}
-                    />
-                  ) : null;
-                })}
-                {weeks
-                  .filter((week) => week.offset > 0)
-                  .map((week) => (
-                    <span
-                      key={`wl-${week.offset}`}
-                      style={{ left: week.offset * dayWidth }}
-                      className="absolute inset-y-0 w-px bg-line/60"
-                    />
-                  ))}
-                {bands
-                  .filter((band) => band.offset > 0)
-                  .map((band) => (
-                    <span
-                      key={`bl-${band.offset}`}
-                      style={{ left: band.offset * dayWidth }}
+                      key={`ml-${month.offset}`}
+                      style={{ left: month.offset * dayWidth }}
                       className="absolute inset-y-0 w-px bg-line-strong"
                     />
                   ))}
@@ -665,7 +633,71 @@ export function Timeline({
                 />
               </div>
 
-              {grouped.map(({ team, groups, count, span }) => (
+              {milestonesInView.length > 0 ? (
+                <div className="relative z-10">
+                  <Row
+                    height={TEAM_HEIGHT}
+                    chartWidth={chartWidth}
+                    railWidth={RAIL}
+                    tone="team"
+                    accent="var(--color-milestone)"
+                    rail={<SectionToggle name="Milestones" count={narrow ? "" : `${milestonesInView.length}`} open={!folded.has("milestones")} onToggle={() => toggle("milestones")} />}
+                  >
+                    {folded.has("milestones")
+                      ? milestonesInView.map(({ milestone, offset }) => (
+                          <span
+                            key={milestone.id}
+                            title={`${milestone.name}, ${format(new Date(milestone.targetDate), "d MMM yyyy")}`}
+                            className="absolute top-1/2 h-3.5 w-3.5 -translate-1/2 rotate-45 rounded-[2px] bg-milestone"
+                            style={{ left: offset * dayWidth }}
+                          />
+                        ))
+                      : null}
+                  </Row>
+                  {folded.has("milestones")
+                    ? null
+                    : milestonesInView.map(({ milestone, offset }) => {
+                        const past = offset < todayDays;
+                        const left = offset * dayWidth;
+                        return (
+                          <Row
+                            key={milestone.id}
+                            height={narrow ? ROW_HEIGHT : MILESTONE_HEIGHT}
+                            chartWidth={chartWidth}
+                            railWidth={RAIL}
+                            tone="task"
+                            accent="var(--color-milestone)"
+                            rail={
+                              <span
+                                title={milestone.name}
+                                className={clsx("flex w-full items-center gap-3 pr-3 pl-4 text-[13px] leading-[17px]", past ? "text-ink-2" : "font-medium text-ink")}
+                              >
+                                <span className="line-clamp-2 min-w-0 flex-1 text-pretty">{milestone.name}</span>
+                                {narrow ? null : (
+                                  <span className="shrink-0 text-ink-2 tabular-nums">{past ? "Passed" : daysAway(offset - todayDays)}</span>
+                                )}
+                              </span>
+                            }
+                          >
+                            <span
+                              className={clsx(
+                                "absolute top-1/2 grid -translate-y-1/2 place-items-center rounded-[4px] bg-milestone px-2 text-[13px] font-semibold whitespace-nowrap text-canvas tabular-nums",
+                                past && "opacity-55",
+                              )}
+                              style={{ height: BAR_HEIGHT, ...(left > chartWidth - 70 ? { right: chartWidth - left } : { left }) }}
+                            >
+                              {format(new Date(milestone.targetDate), "d MMM")}
+                            </span>
+                          </Row>
+                        );
+                      })}
+                </div>
+              ) : null}
+
+              {grouped.map(({ team, groups, count, late, span }) => {
+                // Searching opens everything, or a match could be out of sight.
+                const open = !folded.has(team.id) || matchesSearch !== null;
+                return (
                 <div key={team.id} className="relative z-10">
                   <Row
                     height={TEAM_HEIGHT}
@@ -674,29 +706,30 @@ export function Timeline({
                     tone="team"
                     accent={team.colour}
                     rail={
-                      <span className="flex h-full w-full items-center gap-2 px-3">
-                        <span className="truncate text-sm font-bold text-ink">{team.name}</span>
-                        <span className="ml-auto text-xs text-ink-2 tabular-nums">
-                          {count}
-                        </span>
-                      </span>
+                      <SectionToggle
+                        name={team.name}
+                        count={narrow ? "" : `${count} ${count === 1 ? "task" : "tasks"}`}
+                        late={narrow ? 0 : late}
+                        open={open}
+                        onToggle={() => toggle(team.id)}
+                      />
                     }
                   >
-                    {span ? (
+                    {span && !open ? (
                       <span
-                        aria-hidden
                         title={`${team.name}: ${format(span.from, "d MMM")} – ${format(span.to, "d MMM")}`}
-                        className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-[2px]"
+                        className="absolute top-1/2 -translate-y-1/2 rounded-[4px]"
                         style={{
                           left: daysBetween(start, span.from) * dayWidth,
                           width: Math.max(daysBetween(span.from, span.to), 1) * dayWidth,
-                          backgroundColor: `color-mix(in srgb, ${team.colour} 55%, transparent)`,
+                          height: BAR_HEIGHT,
+                          backgroundColor: team.colour,
                         }}
                       />
                     ) : null}
                   </Row>
 
-                  {groups.map((group) => (
+                  {(open ? groups : []).map((group) => (
                     <div key={group.id}>
                       {group.label ? (
                         <Row
@@ -706,8 +739,8 @@ export function Timeline({
                           tone="group"
                           accent={group.colour}
                         >
-                          <span className="flex w-full min-w-0 items-center gap-2 pl-3">
-                            <span className="truncate text-xs font-medium text-ink-2">
+                          <span className="flex w-full min-w-0 items-center pt-1.5 pl-1">
+                            <span className="truncate text-[13px] font-semibold text-ink-2" title={group.label}>
                               {group.label}
                             </span>
                           </span>
@@ -716,53 +749,15 @@ export function Timeline({
 
                       {group.tasks.map((task) => {
                         const sched = scheduled[task.id];
-                        const barStart = sched
-                          ? daysBetween(start, new Date(sched.earliestStart as unknown as string))
-                          : 0;
-                        const barEnd = sched
-                          ? daysBetween(start, new Date(sched.earliestFinish as unknown as string))
-                          : 0;
-                        const width = Math.max(barEnd - barStart, 0.5) * dayWidth;
                         const done = task.status === "DONE";
                         const blocked = task.status === "BLOCKED";
-                        const barLeft = barStart * dayWidth;
-                        const barRight = barLeft + width;
+                        const undated = !done && !task.plannedEnd;
                         const lateBy = sched?.lateDays ?? 0;
-                        const note = lateBy > 0 ? `, ${lateBy} days late` : sched?.needsUpdate ? ", needs an update" : "";
-                        const progress = done ? 100 : (checklistProgress(task)?.percent ?? 0);
+                        const progress = done ? 0 : (checklistProgress(task)?.percent ?? 0);
                         const people = peopleOn(task.assigneeIds, memberById, shortNameById, viewerId);
                         const mine = people.some((p) => p.you);
-                        const who = people.map((p) => p.name);
-                        const plan =
-                          task.plannedStart && task.plannedEnd
-                            ? {
-                                left: daysBetween(start, new Date(task.plannedStart)) * dayWidth,
-                                width:
-                                  Math.max(daysBetween(new Date(task.plannedStart), new Date(task.plannedEnd)), 0.5) *
-                                  dayWidth,
-                              }
-                            : null;
-                        const whoText = who.length > 0 ? who.join(", ") : (task.ownerLabel ?? "");
-                        const text = `${blocked ? "Blocked: " : ""}${task.title}${note}`;
-                        // Written inside the bar, as the team's sheet does, when it
-                        // fits; otherwise beside it -- after the bar, unless that
-                        // runs off the edge and there is more room before. Work
-                        // that began before what is in view (an overdue task,
-                        // started in August) has its label moved along to where
-                        // the bar comes into view, rather than off the left edge.
-                        const offLeft = Math.max(0, -barLeft);
-                        const inside = width - offLeft >= text.length * CHAR_WIDTH + (done ? 30 : 16);
-                        const roomAfter = chartWidth - barRight - 12;
-                        const labelAfter = roomAfter >= 120 || barLeft - 12 < roomAfter;
-                        // Late work runs red and blocked work grey, as in the
-                        // sheet; otherwise a pastel of the team's colour.
-                        const fill = done
-                          ? `color-mix(in srgb, ${team.colour} 14%, var(--color-bg))`
-                          : blocked
-                            ? undefined
-                            : lateBy > 0
-                              ? "color-mix(in srgb, var(--color-danger) 28%, var(--color-bg))"
-                              : `color-mix(in srgb, ${team.colour} 32%, var(--color-bg))`;
+                        const whoText = people.map((p) => p.short).join(", ") || (task.ownerLabel ?? "");
+                        const href = `/board?task=${task.id}`;
                         return (
                           <Row
                             key={task.id}
@@ -773,34 +768,22 @@ export function Timeline({
                             accent={team.colour}
                             rail={
                               <Link
-                                href={`/board?task=${task.id}`}
-                                className="flex h-full w-full items-center gap-2 pl-3 text-[13px] transition-colors hover:bg-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+                                href={href}
+                                title={`${task.key}: ${task.title}`}
+                                className="flex h-full w-full items-center gap-2 pr-3 pl-4 text-[13px] leading-[17px] transition-colors hover:bg-elevated focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
                               >
-                                <span className="w-[3.25rem] shrink-0 whitespace-nowrap text-[11px] tabular-nums text-ink-3" translate="no">
-                                  {task.key}
-                                </span>
-                                {/* A phone's rail has room for the key and a name;
-                                    the title is written along the bar. */}
-                                <span
-                                  className={clsx(
-                                    narrow && people.length > 0 ? "sr-only" : "min-w-0 flex-1 truncate",
-                                    done ? "text-ink-3 line-through" : "text-ink-2",
-                                  )}
-                                >
+                                {narrow ? null : (
+                                  <span className="w-[4.25rem] shrink-0 whitespace-nowrap tabular-nums text-ink-3" translate="no">
+                                    {task.key}
+                                  </span>
+                                )}
+                                <span className={clsx("line-clamp-2 min-w-0 flex-1 text-pretty [overflow-wrap:anywhere]", done ? "text-ink-2" : "font-medium text-ink")}>
                                   {task.title}
                                 </span>
-                                {people.length > 0 ? (
-                                  <Names
-                                    people={people}
-                                    max={narrow ? 1 : 2}
-                                    countRest={!narrow}
-                                    className={clsx("truncate text-xs font-medium", narrow ? "mr-2 flex-1" : "mr-3 w-28 shrink-0 text-right")}
-                                  />
-                                ) : narrow ? null : (
-                                  <span
-                                    title={whoText || undefined}
-                                    className="mr-3 w-28 shrink-0 truncate text-right text-xs text-ink-3"
-                                  >
+                                {narrow ? null : people.length > 0 ? (
+                                  <Names people={people} max={2} countRest className="w-28 shrink-0 truncate text-right text-[13px] font-medium" />
+                                ) : (
+                                  <span title={whoText || undefined} className="w-28 shrink-0 truncate text-right text-ink-2">
                                     {whoText}
                                   </span>
                                 )}
@@ -808,113 +791,29 @@ export function Timeline({
                             }
                           >
                             {sched ? (
-                              <>
-                                {/* The plan, as a dashed outline behind the bar: where
-                                    the team meant to do this, against where it is now
-                                    forecast. Shown only where the two differ. */}
-                                {plan && (plan.left !== barLeft || plan.width !== width) ? (
-                                  <span
-                                    aria-hidden
-                                    className="absolute top-1/2 h-[22px] -translate-y-1/2 rounded-[4px] border border-dashed"
-                                    style={{
-                                      left: plan.left,
-                                      width: plan.width,
-                                      borderColor: `color-mix(in srgb, ${team.colour} 70%, var(--color-bg))`,
-                                    }}
-                                  />
-                                ) : null}
-                                <Link
-                                  href={`/impact?task=${task.id}`}
-                                  title={`${task.key}: ${task.title}${whoText ? `\n${whoText}` : ""}\n${done ? "Done" : `Expected ${format(new Date(sched.earliestStart as unknown as string), "d MMM")} – ${format(new Date(sched.earliestFinish as unknown as string), "d MMM")}`}${lateBy > 0 ? `\n${lateBy} days late` : ""}${done ? "" : task.plannedEnd ? `\n${spareTimeLabel(sched.slackDays)}` : "\nNo end date"}`}
-                                  style={{
-                                    left: barLeft,
-                                    width,
-                                    // Never more than the bar is wide, or a bar that
-                                    // ends before the view would stretch into it.
-                                    paddingLeft: `max(8px, min(calc(var(--scroll-x, 0px) - ${barLeft}px + 8px), ${Math.max(8, width - 8)}px))`,
-                                    backgroundColor: fill,
-                                    backgroundImage: blocked && !done ? BLOCKED_FILL : undefined,
-                                    // The team's colour down the bar's leading edge,
-                                    // with a hairline of it around the rest; the
-                                    // no-spare-time outline; and a glow on the
-                                    // viewer's own work. All in one box-shadow,
-                                    // which an inline style would otherwise
-                                    // replace -- as it did a ring-accent class.
-                                    boxShadow:
-                                      [
-                                        done
-                                          ? null
-                                          : `inset 3px 0 0 ${team.colour}, inset 0 0 0 1px color-mix(in srgb, ${team.colour} 45%, var(--color-bg))`,
-                                        !done && sched.isCritical ? CRITICAL_RING : null,
-                                        mine ? BAR_GLOW : null,
-                                      ]
-                                        .filter(Boolean)
-                                        .join(", ") || undefined,
-                                  }}
-                                  className={clsx(
-                                    "absolute top-1/2 flex h-[22px] -translate-y-1/2 items-center gap-1 overflow-hidden rounded-[4px] pr-1.5 pl-2 ring-offset-1 ring-offset-canvas transition-[filter] hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                                  )}
-                                >
-                                  {/* Checklist progress, along the bottom edge. */}
-                                  {progress > 0 && !done ? (
-                                    <span
-                                      aria-hidden
-                                      className="absolute bottom-0 left-0 h-[3px]"
-                                      style={{ width: `${progress}%`, backgroundColor: team.colour }}
-                                    />
-                                  ) : null}
-                                  {done && width >= 14 ? (
-                                    <svg
-                                      viewBox="0 0 12 12"
-                                      aria-hidden
-                                      className="relative h-2.5 w-2.5 shrink-0"
-                                      fill="none"
-                                      stroke={`color-mix(in srgb, ${team.colour} 70%, var(--color-text))`}
-                                      strokeWidth="2"
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                    >
-                                      <path d="M2.5 6.5 5 9l4.5-6" />
-                                    </svg>
-                                  ) : null}
-                                  {inside ? (
-                                    <span
-                                      aria-hidden
-                                      className={clsx(
-                                        "relative truncate text-[12px] font-medium whitespace-nowrap",
-                                        done ? "text-ink-3 line-through" : "text-ink",
-                                      )}
-                                    >
-                                      {text}
-                                    </span>
-                                  ) : null}
-                                  <span className="sr-only">
-                                    {task.key} {task.title}, {STATUS_LABEL[task.status]}
-                                  </span>
-                                </Link>
-                                {/* In text colours, never the team colour; the bar
-                                    carries whose it is. */}
-                                {inside ? null : (
-                                  <span
-                                    aria-hidden
-                                    className={clsx(
-                                      "pointer-events-none absolute top-1/2 -translate-y-1/2 truncate text-[12px] whitespace-nowrap",
-                                      done ? "text-ink-3 line-through" : "text-ink-2",
-                                    )}
-                                    style={
-                                      labelAfter
-                                        ? { left: barRight + 6, maxWidth: Math.min(LABEL_MAX, Math.max(roomAfter, 0)) }
-                                        : { right: chartWidth - barLeft + 6, maxWidth: Math.min(LABEL_MAX, barLeft - 12) }
-                                    }
-                                  >
-                                    {blocked ? "Blocked: " : ""}
-                                    {task.title}
-                                    {note ? (
-                                      <span className={lateBy > 0 ? "text-danger" : "text-warning"}>{note}</span>
-                                    ) : null}
-                                  </span>
-                                )}
-                              </>
+                              <Bar
+                                task={task}
+                                bar={barOf(task, sched)}
+                                colour={team.colour}
+                                start={start}
+                                dayWidth={dayWidth}
+                                chartWidth={chartWidth}
+                                href={href}
+                                who={whoText}
+                                named={narrow}
+                                mine={mine}
+                                progress={progress}
+                                lateBy={lateBy}
+                                note={
+                                  [
+                                    blocked ? "Blocked" : null,
+                                    lateBy > 0 ? `${lateBy} days late` : sched.needsUpdate ? "Needs an update" : undated ? "No end date" : null,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(", ")
+                                }
+                                spare={done || undated ? null : spareTimeLabel(sched.slackDays)}
+                              />
                             ) : null}
                           </Row>
                         );
@@ -922,12 +821,171 @@ export function Timeline({
                     </div>
                   ))}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>
       )}
     </div>
+  );
+}
+
+/** The months the chart passes through, clipped to it. */
+function monthsAcross(start: Date, totalDays: number): { offset: number; days: number; first: Date }[] {
+  const months: { offset: number; days: number; first: Date }[] = [];
+  for (let first = new Date(start.getFullYear(), start.getMonth(), 1); ; first = new Date(first.getFullYear(), first.getMonth() + 1, 1)) {
+    const offset = Math.max(0, daysBetween(start, first));
+    if (offset >= totalDays) return months;
+    const next = daysBetween(start, new Date(first.getFullYear(), first.getMonth() + 1, 1));
+    months.push({ offset, days: Math.min(next, totalDays) - offset, first });
+  }
+}
+
+/** A section's name, which folds it down to this one line and back. */
+function SectionToggle({ name, count, late = 0, open, onToggle }: { name: string; count: string; late?: number; open: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      className="flex h-full w-full items-center gap-2 pr-3 pl-4 text-left transition-[filter] hover:brightness-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+    >
+      <svg viewBox="0 0 16 16" aria-hidden className={clsx("h-4 w-4 shrink-0 text-ink-2 transition-transform", open && "rotate-90")} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="m6 3.5 4.5 4.5L6 12.5" />
+      </svg>
+      <span className="type-wide truncate text-[15px] font-bold text-ink">{name}</span>
+      <span className="ml-auto shrink-0 text-[13px] text-ink-2 tabular-nums">
+        {count}
+        {late > 0 ? (
+          <>
+            , <span className="font-semibold text-danger">{late} late</span>
+          </>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+const daysAway = (days: number) => (days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`);
+const shortDate = (date: Date) => format(date, "d MMM");
+
+/**
+ * One task's bar: solid for its planned dates, and on in a paler shade, or in
+ * red once it is late, if it is running past them. Its dates are written on it
+ * (who it is for, on a phone, where the names have no column), and anything
+ * that needs saying about it comes after. Opens the task on the board.
+ */
+function Bar({
+  task, bar, colour, start, dayWidth, chartWidth, href, who, named, mine, progress, lateBy, note, spare,
+}: {
+  task: TaskView;
+  bar: { from: Date; due: Date; to: Date };
+  colour: string;
+  start: Date;
+  dayWidth: number;
+  chartWidth: number;
+  href: string;
+  who: string;
+  /** Write who it is for on the bar rather than its dates. */
+  named: boolean;
+  mine: boolean;
+  progress: number;
+  lateBy: number;
+  note: string;
+  spare: string | null;
+}) {
+  const done = task.status === "DONE";
+  const blocked = task.status === "BLOCKED";
+  const undated = !done && !task.plannedEnd;
+  const left = daysBetween(start, bar.from) * dayWidth;
+  const width = Math.max(daysBetween(bar.from, bar.to), 0.5) * dayWidth;
+  const right = left + width;
+  const over = Math.max(0, daysBetween(bar.due, bar.to)) * dayWidth;
+  const dates = undated ? "" : `${shortDate(bar.from)} – ${shortDate(bar.due)}`;
+  const text = named ? who : dates;
+
+  // Written on the bar when it fits in the part the chart covers; otherwise
+  // beside it, after unless that runs off the edge and there is more before.
+  const inside = text !== "" && Math.min(right, chartWidth) - Math.max(left, 0) >= text.length * CHAR_WIDTH + (done ? 34 : 18);
+  const beside = [inside ? "" : text, note].filter(Boolean);
+  const roomAfter = chartWidth - right - 12;
+  const after = roomAfter >= 130 || left - 12 < roomAfter;
+
+  const title = [
+    `${task.key}: ${task.title}`,
+    who,
+    STATUS_LABEL[task.status],
+    dates,
+    over > 0 ? `Now expected ${shortDate(bar.to)}` : "",
+    lateBy > 0 ? `${lateBy} days late` : undated ? "No end date" : "",
+    blocked ? (task.flagReason ?? "") : "",
+    spare ?? "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return (
+    <>
+      <Link
+        href={href}
+        title={title}
+        style={{
+          left,
+          width,
+          height: BAR_HEIGHT,
+          // Work that began before what is in view has its label moved along to
+          // where the bar comes into view. Never more than the bar is wide, or
+          // one that ends before the view would stretch into it.
+          paddingLeft: `max(8px, min(calc(var(--scroll-x, 0px) - ${left}px + 8px), ${Math.max(8, width - 8)}px))`,
+          color: done || blocked || undated ? "var(--color-text)" : ON_BAR,
+          backgroundColor: undated || blocked ? undefined : done ? `color-mix(in srgb, ${colour} 26%, var(--color-bg))` : colour,
+          backgroundImage: blocked ? BLOCKED_FILL : undefined,
+          border: undated && !blocked ? `1.5px dashed color-mix(in srgb, ${colour} 75%, var(--color-text))` : undefined,
+          boxShadow: mine ? BAR_GLOW : undefined,
+        }}
+        className="absolute top-1/2 flex -translate-y-1/2 items-center gap-1.5 overflow-hidden rounded-[4px] pr-2 transition-[filter] hover:brightness-110 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      >
+        {over > 0 && !blocked ? (
+          <span aria-hidden className="absolute inset-y-0 right-0" style={{ width: over, backgroundColor: lateBy > 0 ? LATE_FILL : overFill(colour) }} />
+        ) : null}
+        {/* How much of the checklist is done, along the bottom. */}
+        {progress > 0 ? (
+          <span aria-hidden className="absolute bottom-0 left-0 h-1" style={{ width: `${progress}%`, backgroundColor: blocked || undated ? colour : "rgb(20 17 15 / 0.6)" }} />
+        ) : null}
+        {done && width >= 20 ? (
+          <svg viewBox="0 0 12 12" aria-hidden className="relative h-3 w-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2.5 6.5 5 9l4.5-6" />
+          </svg>
+        ) : null}
+        {inside ? (
+          // All of it or none: gone, not cut short, once too little of the bar
+          // is left in view to hold it.
+          <span
+            aria-hidden
+            className="relative overflow-hidden text-[13px] font-semibold whitespace-nowrap tabular-nums"
+            style={{ maxWidth: `clamp(0px, (${right}px - var(--scroll-x, 0px) - ${Math.ceil(text.length * CHAR_WIDTH) + 12}px) * 999, 40rem)` }}
+          >
+            {text}
+          </span>
+        ) : null}
+        <span className="sr-only">
+          {task.key} {task.title}, {STATUS_LABEL[task.status]}
+          {dates ? `, ${dates}` : ""}
+          {note ? `, ${note}` : ""}
+        </span>
+      </Link>
+      {beside.length > 0 ? (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute top-1/2 flex -translate-y-1/2 gap-2 rounded bg-canvas/85 px-1.5 text-[13px] whitespace-nowrap text-ink-2 tabular-nums"
+          style={after ? { left: right + 4 } : { right: chartWidth - left + 4 }}
+        >
+          {inside || !text ? null : <span>{text}</span>}
+          {note ? <span className={clsx("font-semibold", lateBy > 0 || blocked ? "text-danger" : "text-warning")}>{note}</span> : null}
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -964,18 +1022,16 @@ function Row({
 }) {
   // The label cell must be opaque: it is pinned over the gridlines behind it.
   const background = tone === "team" ? "bg-elevated" : "bg-canvas";
-  const tint =
-    tone === "group" && accent
-      ? { backgroundColor: `color-mix(in srgb, ${accent} 7%, var(--color-bg))` }
-      : undefined;
+  const band = tone === "team" && accent ? { backgroundColor: `color-mix(in srgb, ${accent} 24%, var(--color-bg))` } : undefined;
   return (
     <div
       className={clsx(
         "group/row flex",
-        tone === "team" && "border-t border-line",
-        tone === "task" && "border-b border-line/40",
+        // Stays under the header while its own rows scroll past.
+        tone === "team" && "sticky z-[25] border-y border-line",
+        tone === "task" && "border-b border-line/60",
       )}
-      style={{ height }}
+      style={{ height, top: tone === "team" ? HEADER_HEIGHT : undefined }}
     >
       <div
         className={clsx(
@@ -986,13 +1042,10 @@ function Row({
         )}
         style={{
           width: railWidth,
-          ...tint,
-          // The team's colour down the left edge of all its rows: one block
-          // per sub-team, like the merged team cells in the team's sheet.
+          ...band,
+          // The team's colour down the left edge of all its rows, so a section
+          // holds together when its name has scrolled away.
           ...(accent ? { boxShadow: `inset 4px 0 0 ${accent}` } : {}),
-          ...(tone === "team" && accent
-            ? { backgroundColor: `color-mix(in srgb, ${accent} 16%, var(--color-elevated))` }
-            : {}),
         }}
       >
         {rail ?? children}
@@ -1003,10 +1056,9 @@ function Row({
           // Nothing in a row may widen the chart: not a long label, nor a
           // team's span that runs on past the range shown.
           "overflow-hidden",
-          tone === "team" && "bg-elevated/60",
           tone === "task" && "transition-colors group-hover/row:bg-elevated/50",
         )}
-        style={{ width: chartWidth, ...tint }}
+        style={{ width: chartWidth, ...band }}
       >
         {rail ? children : null}
       </div>

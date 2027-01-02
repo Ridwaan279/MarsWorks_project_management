@@ -69,7 +69,7 @@ export function TimelineSkeleton() {
         <div className="skeleton h-9 w-32" />
       </div>
       <div className="flex flex-1 overflow-hidden">
-        <div className="w-[360px] max-w-[45%] shrink-0 space-y-2 border-r border-line p-3">
+        <div className="w-[420px] max-w-[45%] shrink-0 space-y-2 border-r border-line p-3">
           {Array.from({ length: 14 }, (_, i) => (
             <div key={i} className="skeleton h-5" style={{ width: `${60 + ((i * 13) % 35)}%` }} />
           ))}

@@ -46,9 +46,23 @@ describe("the timeline's people", () => {
     expect(render()).not.toContain("Your tasks");
   });
 
-  it("outlines the bar of a task with no spare time", () => {
-    expect(schedule.tasks.get("mine")?.isCritical).toBe(true);
-    expect(schedule.tasks.get("theirs")?.isCritical).toBe(false);
-    expect(render().match(/0 0 0 2px var\(--color-accent\)/g)?.length).toBe(1);
+  it("opens a task on the board, from its name and from its bar", () => {
+    expect(render().match(/href="\/board\?task=mine"/g)?.length).toBe(2);
+    expect(render()).not.toContain("/impact");
+  });
+
+  it("runs a bar on in red from its end date once the task is late", () => {
+    const red = /var\(--color-danger\) 70%, white\)/g;
+    const on = (day: string) => {
+      const now = new Date(`${day}T12:00:00Z`);
+      const later = computeSchedule({ tasks, edges: [], milestones: [], asOf: now });
+      return renderToStaticMarkup(createElement(Timeline, {
+        tasks, teams: [team], members, milestones: [], workstreams: [],
+        scheduled: Object.fromEntries(later.tasks), asOf: now.toISOString(),
+      }));
+    };
+    expect(on("2026-11-20").match(red)?.length).toBe(2); // the key, and the one 14 days over
+    expect(on("2026-11-20")).toContain("14 days late");
+    expect(on("2026-11-10").match(red)?.length).toBe(1); // the key alone
   });
 });
