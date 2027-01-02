@@ -70,12 +70,12 @@ export default async function ConnectPage() {
           </p>
         </div>
 
-        <figure className="space-y-2.5">
+        <figure className="space-y-2.5 rounded-xl border border-line-strong bg-panel p-4 sm:p-6">
           <figcaption className="sr-only">An example: a short chat, and the task it makes.</figcaption>
           <p className="ml-auto w-fit max-w-[85%] rounded-xl rounded-br-sm bg-accent px-4 py-2.5 text-[15px] leading-snug font-medium text-on-accent">
             Add a task for me to solder the motor controller boards
           </p>
-          <p className="w-fit max-w-[85%] rounded-xl rounded-bl-sm bg-elevated px-4 py-2.5 text-[15px] leading-snug text-ink">
+          <p className="w-fit max-w-[85%] rounded-xl rounded-bl-sm bg-line px-4 py-2.5 text-[15px] leading-snug text-ink">
             Sure. What&apos;s a quick description, and when is it due?
           </p>
           <p className="ml-auto w-fit max-w-[85%] rounded-xl rounded-br-sm bg-accent px-4 py-2.5 text-[15px] leading-snug font-medium text-on-accent">
