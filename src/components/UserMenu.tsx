@@ -8,7 +8,7 @@ import { WebsiteLink } from "./WebsiteLink";
  * JavaScript; signing out is a form POST, which a link from another site
  * cannot trigger.
  */
-export function UserMenu({ name, role, email }: { name: string; role: string; email: string | null }) {
+export function UserMenu({ name, role, email, guest = false }: { name: string; role: string; email: string | null; guest?: boolean }) {
   return (
     <details className="group relative">
       <summary
@@ -24,12 +24,15 @@ export function UserMenu({ name, role, email }: { name: string; role: string; em
           <p className="text-sm text-ink-2">{role}</p>
           {email ? <p className="truncate text-sm text-ink-3">{email}</p> : null}
         </div>
-        <Link
-          href="/connect"
-          className="block border-b border-line px-4 py-2.5 text-sm text-ink-2 transition-colors hover:bg-elevated hover:text-ink focus:outline-none focus-visible:bg-elevated"
-        >
-          Add tasks with AI
-        </Link>
+        {/* Guests can't add tasks, so they aren't offered it. */}
+        {guest ? null : (
+          <Link
+            href="/connect"
+            className="block border-b border-line px-4 py-2.5 text-sm text-ink-2 transition-colors hover:bg-elevated hover:text-ink focus:outline-none focus-visible:bg-elevated"
+          >
+            Add tasks with AI
+          </Link>
+        )}
         <form action="/api/auth/logout" method="post">
           <button
             type="submit"

@@ -1,6 +1,7 @@
 # Adding tasks with AI
 
 Two ways, both on the site under **Add tasks with AI** in the account menu.
+Guests don't see it, since they can't add tasks.
 
 | | Connected | Link |
 | --- | --- | --- |

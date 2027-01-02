@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { BUTTON_OUTLINE } from "./ui";
+import { BUTTON_OUTLINE, BUTTON_PRIMARY } from "./ui";
 
 /** A button that copies some text, and says whether it worked. If the browser
- *  refuses, the text is on the page to select by hand. */
-export function CopyText({ text, label }: { text: string; label: string }) {
+ *  refuses, the text is on the page to select by hand. Given a colour, it is
+ *  the thing to press. */
+export function CopyText({ text, label, colour }: { text: string; label: string; colour?: string }) {
   const [said, setSaid] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -23,7 +24,12 @@ export function CopyText({ text, label }: { text: string; label: string }) {
   }
 
   return (
-    <button type="button" onClick={copy} className={BUTTON_OUTLINE}>
+    <button
+      type="button"
+      onClick={copy}
+      style={colour ? { backgroundColor: colour, color: "#14110f" } : undefined}
+      className={colour ? `${BUTTON_PRIMARY} hover:brightness-110` : BUTTON_OUTLINE}
+    >
       <span aria-live="polite">{said ?? label}</span>
     </button>
   );

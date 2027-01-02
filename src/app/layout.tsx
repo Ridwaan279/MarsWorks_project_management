@@ -127,7 +127,7 @@ export default async function RootLayout({
               {viewer.guest ? (
                 <>
                   <Link href="/login" className="rounded px-2 py-1 text-sm font-medium text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">Sign in</Link>
-                  <UserMenu name="Guest" role="Read-only access" email={null} />
+                  <UserMenu name="Guest" role="Read-only access" email={null} guest />
                 </>
               ) : null}
               {viewer.member ? (
