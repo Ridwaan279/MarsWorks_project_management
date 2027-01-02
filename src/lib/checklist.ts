@@ -10,6 +10,9 @@ export async function refreshProgress(
   tx: Prisma.TransactionClient,
   taskId: string,
 ): Promise<void> {
+  // Two items ticked at once would each count without the other. NO KEY: a new
+  // item already shares a key lock on its task, and FOR UPDATE would deadlock.
+  await tx.$queryRaw`SELECT 1 FROM "Task" WHERE id = ${taskId} FOR NO KEY UPDATE`;
   const task = await tx.task.findUnique({
     where: { id: taskId },
     select: { status: true, progress: true, subtasks: { select: { done: true } } },

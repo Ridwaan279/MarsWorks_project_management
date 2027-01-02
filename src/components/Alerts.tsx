@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { PRIORITY_LABEL } from "@/lib/domain";
 import type { Alerts as AlertsData } from "@/lib/alerts";
 import { BUTTON_ICON, BUTTON_PRIMARY, PRIORITY_COLOUR } from "./ui";
@@ -23,7 +23,9 @@ export function AlertsDialog({ alerts, memberId }: { alerts: AlertsData; memberI
   // Connecting an AI app is a question of its own; this can wait a page.
   const busy = usePathname() === "/connect/allow";
   const [open, setOpen] = useState(false);
-  const [notices, setNotices] = useState(alerts.notices);
+  // Dismissed here, so gone whatever a reload still in flight says.
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
+  const notices = alerts.notices.filter((n) => !dismissed.has(n.id));
   const { blockers } = alerts;
   // Changes when a blocker appears or goes, so a new one is shown again.
   // Ones this person set up themselves are listed, but never pop up: they
@@ -40,24 +42,29 @@ export function AlertsDialog({ alerts, memberId }: { alerts: AlertsData; memberI
     } catch {
       // Storage refused (private browsing): show it, which is the safe side.
     }
-    if (alerts.notices.length > 0 || (news.length > 0 && !shownThisVisit)) setOpen(true);
-  }, [alerts.notices.length, news.length, seenKey, signature]);
+    if (notices.length > 0 || (news.length > 0 && !shownThisVisit)) setOpen(true);
+  }, [notices.length, news.length, seenKey, signature]);
   /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Coming back to a tab left open fetches what has happened since.
+  const router = useRouter();
+  useEffect(() => {
+    let last = Date.now();
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < 60_000) return;
+      if (document.body.classList.contains("is-dragging")) return;
+      last = Date.now();
+      router.refresh();
+    };
+    document.addEventListener("visibilitychange", refresh);
+    return () => document.removeEventListener("visibilitychange", refresh);
+  }, [router]);
 
   useEffect(() => {
     const show = () => setOpen(true);
     window.addEventListener(OPEN_EVENT, show);
     return () => window.removeEventListener(OPEN_EVENT, show);
   }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") dismiss();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  });
 
   function dismiss() {
     setOpen(false);
@@ -68,7 +75,7 @@ export function AlertsDialog({ alerts, memberId }: { alerts: AlertsData; memberI
     }
     if (notices.length > 0) {
       const ids = notices.map((n) => n.id);
-      setNotices([]);
+      setDismissed((now) => new Set([...now, ...ids]));
       window.dispatchEvent(new CustomEvent(COUNT_EVENT, { detail: blockers.length }));
       void fetch("/api/notifications/seen", {
         method: "POST",
@@ -77,6 +84,15 @@ export function AlertsDialog({ alerts, memberId }: { alerts: AlertsData; memberI
       }).catch(() => {});
     }
   }
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") dismiss();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  });
 
   if (busy || !open || (blockers.length === 0 && notices.length === 0)) return null;
 
@@ -176,6 +192,11 @@ export function AlertsDialog({ alerts, memberId }: { alerts: AlertsData; memberI
 /** The header's way back to the alerts: a bell with how many there are. */
 export function AlertsButton({ count: initial }: { count: number }) {
   const [count, setCount] = useState(initial);
+  const [seenInitial, setSeenInitial] = useState(initial);
+  if (initial !== seenInitial) {
+    setSeenInitial(initial);
+    setCount(initial);
+  }
   useEffect(() => {
     const update = (event: Event) => setCount((event as CustomEvent<number>).detail);
     window.addEventListener(COUNT_EVENT, update);

@@ -13,6 +13,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { projectDateString } from "@/lib/clock";
 import { refreshProgress } from "@/lib/checklist";
+import { isPlausibleDay } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { PRIORITY_LABEL, STATUS_LABEL, type TaskPriority } from "@/lib/domain";
 import { loadProjectSnapshot, type ProjectSnapshot, type TaskView } from "@/lib/project";
@@ -91,6 +92,7 @@ function list(items: string[], word = "and"): string {
 function checkDates(start: string | null, due: string | null, today: string) {
   for (const day of [start, due]) {
     if (day && !z.string().date().safeParse(day).success) throw new Refusal(`${day} is not a real date.`);
+    if (day && !isPlausibleDay(day)) throw new Refusal(`Check the year in ${day}.`);
   }
   // The commonest slip is the wrong year, which would make it late at once.
   if (due && due < today) throw new Refusal(`${dayLabel(due)} has already passed. Today is ${dayLabel(today)}, ${today}.`);
@@ -289,11 +291,17 @@ export function registerTools(server: McpServer, me: AiCaller["member"], origin:
         });
         if (!parsed.success) throw new Refusal(parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(". "));
 
-        // Apps send a request again when an answer is slow to arrive.
-        const twin = await prisma.task.findFirst({
+        // Apps send a request again when an answer is slow to arrive. Only the
+        // same task, for the same people and day, is a repeat.
+        const recent = await prisma.task.findMany({
           where: { teamId: team.id, title: parsed.data.title, createdAt: { gt: new Date(Date.now() - 10 * 60_000) } },
-          select: { id: true },
+          select: { id: true, plannedEnd: true, description: true, assignees: { select: { id: true } } },
         });
+        const wanted = JSON.stringify([parsed.data.plannedEnd ?? null, parsed.data.description || null, [...new Set(parsed.data.assigneeIds)].sort()]);
+        const twin = recent.find(
+          (t) =>
+            JSON.stringify([t.plannedEnd?.toISOString().slice(0, 10) ?? null, t.description, t.assignees.map((a) => a.id).sort()]) === wanted,
+        );
         if (twin) return saved(twin.id, origin, "This task was already created a few minutes ago, so it was not made twice.");
         return saved((await createTask(parsed.data)).id, origin, "Saved to the board.");
       })(),

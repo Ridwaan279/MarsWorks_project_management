@@ -9,7 +9,7 @@
  * Only people on the team list can be written to: an address that belongs to
  * nobody there is reported back, never sent to.
  */
-import { format } from "date-fns";
+import { formatDay } from "./dates";
 import { needsUpdateLabel } from "@/components/schedule-words";
 import { STATUS_LABEL } from "./domain";
 import type { ProjectView, TaskView } from "./project";
@@ -90,7 +90,7 @@ function openTasksOf(project: Project, memberId: string, origin: string): Line[]
     .map((t) => {
       const late = lateDays(t);
       const update = project.schedule.tasks.get(t.id)?.needsUpdate;
-      const due = t.plannedEnd ? `Due ${format(t.plannedEnd, "d MMM")}` : "No end date";
+      const due = t.plannedEnd ? `Due ${formatDay(t.plannedEnd, "d MMM")}` : "No end date";
       return {
         title: t.title,
         url: new URL(`/board?task=${encodeURIComponent(t.id)}`, origin).toString(),

@@ -110,15 +110,20 @@ export function NewTaskDialog({
 
   const teamWorkstreams = workstreams.filter((w) => w.teamId === teamId);
 
-  function addLink(event: React.FormEvent) {
-    event.preventDefault();
+  /** The link typed but not added yet, if it is one; says so if it is not. */
+  function typedLink(): { label: string; url: string } | null {
     const url = linkUrl.trim();
-    if (!url) return;
-    if (!/^https?:\/\//i.test(url)) {
-      setError("Links must start with http:// or https://");
-      return;
-    }
-    setLinks((current) => [...current, { label: linkLabel.trim(), url }]);
+    if (/^https?:\/\//i.test(url) && URL.canParse(url)) return { label: linkLabel.trim(), url };
+    setError("Links must be a full address starting with http:// or https://");
+    return null;
+  }
+
+  function addLink(event: React.SyntheticEvent) {
+    event.preventDefault();
+    if (!linkUrl.trim()) return;
+    const link = typedLink();
+    if (!link) return;
+    setLinks((current) => [...current, link]);
     setLinkUrl("");
     setLinkLabel("");
     setError(null);
@@ -160,6 +165,9 @@ export function NewTaskDialog({
       setError("The end date is before the start date.");
       return;
     }
+    // A link or step typed but not yet added is still meant to be on the task.
+    const link = linkUrl.trim() ? typedLink() : undefined;
+    if (link === null) return;
     setSaving(true);
     setError(null);
     try {
@@ -179,8 +187,7 @@ export function NewTaskDialog({
           workstreamId: workstreamId || null,
           plannedStart: plannedStart || null,
           plannedEnd: plannedEnd || null,
-          links,
-          // A step typed but not yet added is still meant to be on the list.
+          links: link ? [...links, link] : links,
           subtasks: subtaskTitle.trim() ? [...subtasks, subtaskTitle.trim()] : subtasks,
         }),
       });
@@ -191,6 +198,8 @@ export function NewTaskDialog({
           fieldErrors.plannedEnd?.[0] ??
             fieldErrors.links?.[0] ??
             fieldErrors.title?.[0] ??
+            fieldErrors.plannedStart?.[0] ??
+            (body?.details ? null : body?.error) ??
             "Could not create that task.",
         );
         return;
@@ -221,6 +230,9 @@ export function NewTaskDialog({
       />
       <form
         onSubmit={submit}
+        // submit() checks these itself: the browser cannot point at a field in a
+        // folded section, and then does nothing at all.
+        noValidate
         role="dialog"
         aria-modal="true"
         aria-label="New task"
@@ -397,6 +409,12 @@ export function NewTaskDialog({
                     <input
                       value={newWorkstreamCode}
                       onChange={(e) => setNewWorkstreamCode(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void createWorkstream();
+                        }
+                      }}
                       autoComplete="off"
                       placeholder="1.0"
                       aria-label="Workstream code, optional"
@@ -612,6 +630,9 @@ export function NewTaskDialog({
                     id="new-link-label"
                     value={linkLabel}
                     onChange={(e) => setLinkLabel(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") addLink(e);
+                    }}
                     autoComplete="off"
                     placeholder="Label (optional)"
                     className={FIELD}

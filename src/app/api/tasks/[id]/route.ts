@@ -6,6 +6,7 @@ import { pokeSheet } from "@/lib/sheets/poke";
 import { currentViewer, mayDeleteTasks } from "@/lib/auth/session";
 import { deriveProgress } from "@/lib/progress";
 import { PROJECT_STAGES, TASK_PRIORITIES, TASK_STATUSES } from "@/lib/domain";
+import { checkWorkstream, isMissingReference, MissingReferenceError, plannedDay } from "@/lib/tasks/create";
 import { blockedBehind, releaseBlocked, unblock } from "@/lib/blocking";
 
 const updateTask = z
@@ -19,7 +20,7 @@ const updateTask = z
     milestoneId: z.string().nullable(),
     estimateDays: z.number().int().min(0).max(365),
     progress: z.number().int().min(0).max(100),
-    boardOrder: z.number().int(),
+    boardOrder: z.number().min(-1e9).max(1e9),
     earliestStart: z.string().datetime().nullable(),
     stage: z.enum(PROJECT_STAGES).nullable(),
     workstreamId: z.string().nullable(),
@@ -28,8 +29,11 @@ const updateTask = z
     flagReason: z.string().max(500).nullable(),
     notes: z.string().max(10_000).nullable(),
     // Dates arrive as plain YYYY-MM-DD from the date inputs.
-    plannedStart: z.string().date().nullable(),
-    plannedEnd: z.string().date().nullable(),
+    plannedStart: plannedDay.nullable(),
+    plannedEnd: plannedDay.nullable(),
+    /** What the text being replaced said when it was opened, so a change
+     *  someone else made since is not lost. */
+    was: z.object({ title: z.string(), description: z.string().nullable(), notes: z.string().nullable() }).partial(),
   })
   .partial()
   .refine(
@@ -39,6 +43,13 @@ const updateTask = z
       new Date(v.plannedStart) <= new Date(v.plannedEnd),
     { message: "Start date must not be after the end date", path: ["plannedEnd"] },
   );
+
+/** A change that cannot be made, with what to tell the person making it. */
+class Refused extends Error {
+  constructor(message: string, readonly status = 400) {
+    super(message);
+  }
+}
 
 const SHEET_FIELDS = [
   "title",
@@ -66,7 +77,7 @@ export async function PATCH(
     );
   }
 
-  const { earliestStart, plannedStart, plannedEnd, assigneeIds, ...rest } = parsed.data;
+  const { earliestStart, plannedStart, plannedEnd, assigneeIds, was, ...rest } = parsed.data;
   const data = {
     ...rest,
     ...(assigneeIds !== undefined
@@ -89,16 +100,35 @@ export async function PATCH(
       const existing = await tx.task.findUnique({
         where: { id },
         select: {
+          teamId: true,
+          title: true,
+          description: true,
+          notes: true,
+          plannedStart: true,
+          plannedEnd: true,
           actualStart: true,
           status: true,
           progress: true,
           subtasks: { select: { done: true } },
         },
       });
-      if (!existing) throw new Error("NOT_FOUND");
+      if (!existing) throw new Refused("That task no longer exists.", 404);
+      for (const field of ["title", "description", "notes"] as const) {
+        if (was?.[field] !== undefined && (was[field] ?? "") !== (existing[field] ?? "")) {
+          throw new Refused(`Someone else changed the ${field} while this was open. Copy what you wrote, then close and reopen the task.`, 409);
+        }
+      }
+      const start = data.plannedStart === undefined ? existing.plannedStart : data.plannedStart;
+      const end = data.plannedEnd === undefined ? existing.plannedEnd : data.plannedEnd;
+      if ((data.plannedStart || data.plannedEnd) && start && end && start > end) {
+        throw new Refused("Start date must not be after the end date");
+      }
+      if (data.workstreamId) await checkWorkstream(tx, data.workstreamId, existing.teamId);
       // Blocked needs a reason and what it waits on, which the block route
       // takes; a bare status change would skip both.
-      if (data.status === "BLOCKED" && existing.status !== "BLOCKED") throw new Error("USE_BLOCK");
+      if (data.status === "BLOCKED" && existing.status !== "BLOCKED") {
+        throw new Refused("Say why it is blocked and what it is waiting on: move it to Blocked on the board.");
+      }
 
       // Progress follows status and the checklist; see deriveProgress. A
       // progress value in the request is only honoured for a task with no
@@ -144,14 +174,12 @@ export async function PATCH(
     if (SHEET_FIELDS.some((field) => field in parsed.data)) pokeSheet("website");
     return NextResponse.json(task);
   } catch (error) {
-    if (error instanceof Error && error.message === "USE_BLOCK") {
-      return NextResponse.json(
-        { error: "Say why it is blocked and what it is waiting on: move it to Blocked on the board." },
-        { status: 400 },
-      );
+    if (error instanceof Refused) return NextResponse.json({ error: error.message }, { status: error.status });
+    if (error instanceof MissingReferenceError || isMissingReference(error)) {
+      return NextResponse.json({ error: new MissingReferenceError().message }, { status: 400 });
     }
     console.error("Failed to update task", error);
-    return NextResponse.json({ error: "Could not update task" }, { status: 404 });
+    return NextResponse.json({ error: "Could not update task" }, { status: 500 });
   }
 }
 

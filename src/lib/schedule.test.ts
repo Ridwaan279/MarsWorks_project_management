@@ -227,9 +227,10 @@ describe("a task with no end date", () => {
     // With end dates, the same work does hold them up.
     const dated = { ...scenario, tasks: tasks.map((t) => (t.plannedEnd ? t : { ...t, ...lasting(40) })) };
     const held = computeSchedule(dated);
-    expect(held.tasks.get("a")!.lateDays).toBe(40);
+    // Expected late, and said to be; not late, with five days still to go.
+    expect(held.tasks.get("a")).toMatchObject({ planVarianceDays: 40, lateDays: 0 });
     expect(held.milestones[0].varianceDays).toBe(37);
-    expect(computeTeamHealth(dated, held)[0].health).toBe("BEHIND");
+    expect(computeTeamHealth(dated, held)[0].lateTasks).toBe(0);
   });
 
   it("still passes on the lateness of dated work before it", () => {
@@ -245,6 +246,19 @@ describe("a task with no end date", () => {
   it("can still be asked about in a what-if", () => {
     const impact = simulateDelay(waitingOnUndated(), "undated", 7);
     expect(impact.affectedTasks.map((t) => [t.id, t.shiftDays])).toEqual([["undated", 7], ["dated", 7]]);
+  });
+});
+
+describe("finished work", () => {
+  const feeding = (status: "DONE" | "IN_PROGRESS") =>
+    computeSchedule(input({
+      tasks: [task({ id: "a", status, milestoneId: "m1", plannedStart: ASOF, plannedEnd: addDays(ASOF, 20) })],
+      milestones: [{ id: "m1", name: "Freeze", targetDate: addDays(ASOF, 5) }],
+    })).milestones[0];
+
+  it("does not make its milestone late, even planned to end after it", () => {
+    expect(feeding("DONE")).toMatchObject({ varianceDays: 0, hasFeedingWork: true });
+    expect(feeding("IN_PROGRESS").varianceDays).toBe(15);
   });
 });
 

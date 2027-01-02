@@ -13,8 +13,9 @@
  *   that waits on it, not its milestone and not its sub-team. Its expected
  *   dates are a guess, for drawing it on the timeline. Only lateness it is
  *   handed by dated work it waits on is passed along.
- * - Late: started, not done, and expected more than LATE_AFTER_DAYS after its
- *   planned end. Work that has not started, or is waiting for review, is never
+ * - Late: started, not done, and more than LATE_AFTER_DAYS past its planned end
+ *   today. One held up by other work is expected late, and says so, but is not
+ *   late until its own date has gone by. Work that has not started, or is waiting for review, is never
  *   late.
  * - Needs an update: nobody has touched the card for so long that it probably
  *   no longer says what is happening. Still in To do more than
@@ -165,9 +166,10 @@ export interface NeedsUpdate {
 }
 
 /** Only work under way can be late: see the rules at the top. */
-function lateDaysOf(status: TaskStatus, planVarianceDays: number | null): number {
-  if (status !== "IN_PROGRESS" && status !== "BLOCKED") return 0;
-  return planVarianceDays !== null && planVarianceDays > LATE_AFTER_DAYS ? planVarianceDays : 0;
+function lateDaysOf(task: ScheduleTask, asOf: Date): number {
+  if (!task.plannedEnd || (task.status !== "IN_PROGRESS" && task.status !== "BLOCKED")) return 0;
+  const past = daysBetween(task.plannedEnd, asOf);
+  return past > LATE_AFTER_DAYS ? past : 0;
 }
 
 function needsUpdateOf(task: ScheduleTask, waiting: boolean, asOf: Date): NeedsUpdate | null {
@@ -486,17 +488,16 @@ export function computeSchedule(input: ScheduleInput): ScheduleResult {
       slackDays,
       isCritical: slackDays <= 0 && !done && Boolean(task.plannedEnd),
       planVarianceDays,
-      lateDays: lateDaysOf(task.status, planVarianceDays),
+      lateDays: lateDaysOf(task, asOf),
       needsUpdate: needsUpdateOf(task, waiting, asOf),
     });
   }
 
   const milestones: MilestoneForecast[] = input.milestones.map((milestone) => {
-    const feeding = input.tasks.flatMap((t) => {
-      const finish = t.milestoneId === milestone.id ? firmFinish.get(t.id) : undefined;
-      return finish ? [finish] : [];
-    });
-    // A milestone with no dated work attached is reported at its target rather than
+    const linked = input.tasks.filter((t) => t.milestoneId === milestone.id && firmFinish.has(t.id));
+    // Finished work cannot make a milestone late, whenever it was planned for.
+    const feeding = linked.filter((t) => !isComplete(t.status)).map((t) => firmFinish.get(t.id)!);
+    // A milestone with no dated work left is reported at its target rather than
     // at the epoch. Where work does feed it, the forecast is that work's finish
     // and nothing else -- seeding the reduce with the target would clamp the
     // result and hide both early delivery and the true size of a slip.
@@ -510,7 +511,7 @@ export function computeSchedule(input: ScheduleInput): ScheduleResult {
       targetDate: startOfDay(milestone.targetDate),
       forecastDate,
       varianceDays: daysBetween(startOfDay(milestone.targetDate), forecastDate),
-      hasFeedingWork: feeding.length > 0,
+      hasFeedingWork: linked.length > 0,
     };
   });
 

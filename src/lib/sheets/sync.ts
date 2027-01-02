@@ -5,18 +5,19 @@
  * planSync what should change, applies the website half here, and returns the
  * sheet half as instructions for the script to carry out.
  */
-import type { Prisma } from "@/generated/prisma";
+import { Prisma } from "@/generated/prisma";
 import { prisma } from "../db";
 import { deriveProgress } from "../progress";
 import { normaliseStatus, type TaskStatus } from "../domain";
 import { normaliseName, readOwners, writeOwners } from "../owners";
-import { keyAllocator } from "../task-keys";
+import { keyAllocator, lockTeamKeys } from "../task-keys";
 import { blockedBehind, releaseBlocked, unblock } from "../blocking";
 import { planSync, type AppMilestone, type AppTask } from "./merge";
 import {
   MILESTONE_ID_PREFIX,
   TEAM_TAB,
   statusVocabulary,
+  milestoneName,
   milestoneTitle,
   type MilestoneFields,
   type SheetOp,
@@ -35,6 +36,12 @@ export interface SyncSummary {
   rowsDeleted: number;
   conflicts: number;
   warnings: string[];
+}
+
+/** Whether two flat records say the same thing, whatever order they say it in. */
+function sameJson(a: object | null | undefined, b: unknown): boolean {
+  const text = (v: unknown) => (v ? JSON.stringify(Object.entries(v).sort()) : "");
+  return text(a) === text(b);
 }
 
 const isoDay = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
@@ -114,13 +121,14 @@ async function syncInTransaction(
         progress: true,
         actualStart: true,
         sheetBase: true,
+        sheetSent: true,
         team: { select: { key: true } },
         assignees: { select: { id: true, name: true } },
         subtasks: { select: { done: true } },
       },
     }),
     tx.milestone.findMany({
-      select: { id: true, name: true, targetDate: true, sheetBase: true },
+      select: { id: true, name: true, targetDate: true, sheetBase: true, sheetSent: true },
     }),
     tx.syncTombstone.findMany({ select: { ref: true } }),
   ]);
@@ -160,16 +168,19 @@ async function syncInTransaction(
         start: isoDay(t.plannedStart),
         end: isoDay(t.plannedEnd),
         status: vocabulary[t.status],
-        notes: t.notes ?? "",
+        // The script trims cells, so an end-of-line here would never match.
+        notes: (t.notes ?? "").trim(),
         team: t.team.key,
       },
       base: (t.sheetBase as Partial<TaskFields> | null) ?? null,
+      sent: t.sheetSent as Partial<TaskFields> | null,
     }));
 
   const appMilestones: AppMilestone[] = milestones.map((m) => ({
     id: m.id,
     fields: { name: m.name, date: isoDay(m.targetDate) },
     base: (m.sheetBase as Partial<MilestoneFields> | null) ?? null,
+    sent: m.sheetSent as Partial<MilestoneFields> | null,
   }));
 
   const plan = planSync({
@@ -193,6 +204,9 @@ async function syncInTransaction(
     warnings: plan.warnings,
   };
   const ops: SheetOp[] = [...plan.ops];
+  // Before any task is changed, so this never waits for a team while holding a
+  // task that whoever has the team is waiting for.
+  await lockTeamKeys(tx, plan.taskCreates.map((c) => c.fields.team));
 
   /*
    * A tab linked to a sub-team the database does not have yet: the deploy
@@ -384,6 +398,36 @@ async function syncInTransaction(
       update: {},
     });
     summary.milestonesDeleted += 1;
+  }
+
+  /*
+   * Remember what is being written to each row, and forget it for rows that
+   * already agree. Until the sheet confirms, its cells may hold either the old
+   * value or this one; neither is someone editing the sheet, so a change made
+   * on the website meanwhile must win (mergeFields).
+   */
+  const sentTo = new Map(plan.ops.flatMap((op) => (op.op === "upsert" ? [[op.id, op.values] as const] : [])));
+  const deleted = new Set([...plan.taskDeletes, ...plan.milestoneDeletes].map((d) => d.id));
+  const json = (value: object | undefined) => (value ? (value as Prisma.InputJsonValue) : Prisma.DbNull);
+  for (const t of tasks) {
+    const sent = sentTo.get(t.key);
+    if (deleted.has(t.id) || sameJson(sent, t.sheetSent)) continue;
+    await tx.task.update({ where: { id: t.id }, data: { sheetSent: json(sent) } });
+  }
+  for (const m of milestones) {
+    const values = sentTo.get(MILESTONE_ID_PREFIX + m.id);
+    const sent = values && { name: milestoneName(values.title ?? ""), date: values.end ?? "" };
+    if (deleted.has(m.id) || sameJson(sent, m.sheetSent)) continue;
+    await tx.milestone.update({ where: { id: m.id }, data: { sheetSent: json(sent) } });
+  }
+
+  // The sheet reads text starting with = or + as a formula. An apostrophe
+  // tells it not to, and is not part of the cell's value.
+  for (const op of ops) {
+    if (op.op !== "upsert") continue;
+    for (const field of ["title", "assignee", "notes"] as const) {
+      if (/^[=+]/.test(op.values[field] ?? "")) op.values = { ...op.values, [field]: `'${op.values[field]}` };
+    }
   }
 
   summary.rowsWritten = ops.filter((o) => o.op === "upsert").length;

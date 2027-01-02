@@ -3,11 +3,11 @@
  * task's dates, and where each number comes from. Kept in one place so the
  * same idea is never called two names ("float" here, "slack" there).
  */
-import { format } from "date-fns";
+import { formatDay } from "@/lib/dates";
 import type { TaskStatus } from "@/lib/domain";
 import { LATE_AFTER_DAYS, type NeedsUpdate, type ScheduledTask } from "@/lib/schedule";
 
-const day = (d: Date | string) => format(new Date(d), "d MMM");
+const day = (d: Date | string) => formatDay(d, "d MMM");
 const days = (n: number) => `${n} ${Math.abs(n) === 1 ? "day" : "days"}`;
 
 /** Spare time, as a short label. */
@@ -54,11 +54,11 @@ export function expectedReason(
 /** Whether a task with a planned end is late, and why that is the answer. */
 export function lateReason(scheduled: Pick<ScheduledTask, "planVarianceDays" | "lateDays">, status: TaskStatus): string {
   const over = scheduled.planVarianceDays ?? 0;
-  if (scheduled.lateDays > 0) return `Expected ${days(over)} after its planned end. Late means more than ${LATE_AFTER_DAYS}.`;
+  if (scheduled.lateDays > 0) return `${days(scheduled.lateDays)} past its planned end. Late means more than ${LATE_AFTER_DAYS}.`;
   if (over <= 0) return "Expected to finish by its planned end date.";
   if (status === "TODO" || status === "BACKLOG") return "It hasn't started, so it isn't counted as late.";
   if (status === "IN_REVIEW") return "The work is done and waiting for review, so it isn't counted as late.";
-  return `${days(over)} after its planned end. It counts as late after more than ${LATE_AFTER_DAYS}.`;
+  return `Expected ${days(over)} after its planned end. It counts as late once it is more than ${LATE_AFTER_DAYS} days past it.`;
 }
 
 /** What has been left alone, in a few words. */

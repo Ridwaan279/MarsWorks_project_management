@@ -34,7 +34,7 @@ export const ACADEMIC_YEAR: readonly Period[] = [
   { kind: "season", name: "Rover season", start: [2027, 6, 14], weeks: 16 },
 ];
 
-const startOf = (p: Period) => new Date(p.start[0], p.start[1] - 1, p.start[2]);
+const startOf = (p: Period) => new Date(Date.UTC(p.start[0], p.start[1] - 1, p.start[2]));
 
 /** One week of the year, from its Monday. */
 export interface AcademicWeek {
@@ -82,7 +82,7 @@ function describe(monday: Date): Omit<AcademicWeek, "offset" | "monday"> {
 
 /** The Monday on or before a day. */
 function mondayOf(day: Date): Date {
-  return addDays(day, -((day.getDay() + 6) % 7));
+  return addDays(day, -((day.getUTCDay() + 6) % 7));
 }
 
 /** Every week that touches the chart, starting with the one its first day falls in. */

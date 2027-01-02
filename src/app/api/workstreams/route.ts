@@ -58,6 +58,11 @@ export async function POST(request: Request) {
     if (error instanceof Error && error.message === "UNKNOWN_TEAM") {
       return NextResponse.json({ error: "Unknown sub-team" }, { status: 400 });
     }
+    // Someone else added it between the check and the insert: use theirs.
+    if ((error as { code?: string } | null)?.code === "P2002") {
+      const theirs = await prisma.workstream.findFirst({ where: { teamId, name } });
+      if (theirs) return NextResponse.json(theirs, { status: 201 });
+    }
     console.error("Failed to create workstream", error);
     return NextResponse.json({ error: "Could not create workstream" }, { status: 500 });
   }

@@ -55,6 +55,8 @@ export interface TaskRef {
   /** A blocker of a Blocked task, rather than an ordinary dependency; see
    *  src/lib/blocking.ts. */
   blocking?: boolean;
+  /** Absent from a link only just added. */
+  status?: TaskStatus;
 }
 
 export interface TaskView {
@@ -133,7 +135,7 @@ export async function loadProjectSnapshot(): Promise<ProjectSnapshot> {
 
   // Identity only: a task has no edge id until it appears at one end of one.
   const taskMeta = new Map<string, Omit<TaskRef, "depId">>(
-    tasks.map((t) => [t.id, { id: t.id, key: t.key, title: t.title, teamId: t.teamId }]),
+    tasks.map((t) => [t.id, { id: t.id, key: t.key, title: t.title, teamId: t.teamId, status: t.status as TaskStatus }]),
   );
 
   const blockedBy = new Map<string, TaskRef[]>();

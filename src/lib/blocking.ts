@@ -22,6 +22,11 @@ type Tx = Prisma.TransactionClient;
 /** A blocker counts as dealt with once it is finished or waiting on review. */
 export const CLEARS_BLOCK: ReadonlySet<TaskStatus> = new Set<TaskStatus>(["DONE", "IN_REVIEW"]);
 
+/** Of the tasks something waits on, those it is still waiting for. */
+export function unfinished<T extends { status?: TaskStatus; blocking?: boolean }>(refs: T[]): T[] {
+  return refs.filter((r) => r.status !== "DONE" && !(r.blocking && r.status && CLEARS_BLOCK.has(r.status)));
+}
+
 /** Ids of Blocked tasks waiting on any of these, as blockers. */
 export async function blockedBehind(tx: Tx, blockerIds: string[]): Promise<string[]> {
   if (blockerIds.length === 0) return [];
@@ -48,7 +53,10 @@ const ref = (t: { key: string; title: string }) => `${t.key} "${t.title}"`;
  */
 export async function releaseBlocked(tx: Tx, taskIds: string[], actorId?: string | null): Promise<string[]> {
   const released: string[] = [];
-  for (const id of new Set(taskIds)) {
+  for (const id of [...new Set(taskIds)].sort()) {
+    // Its last two blockers finished at the same moment would each see the
+    // other still open, and leave it blocked for good.
+    await tx.$queryRaw`SELECT 1 FROM "Task" WHERE id = ${id} FOR NO KEY UPDATE`;
     const task = await tx.task.findUnique({
       where: { id },
       select: {

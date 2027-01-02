@@ -114,7 +114,26 @@ describe("three-way merge", () => {
   });
 });
 
+describe("a website edit made before the last write is confirmed", () => {
+  type F = { a: string };
+  it("is kept: the sheet still showing what was sent is not an edit", () => {
+    // A new task, never agreed; and one put back to what was last agreed.
+    expect(mergeFields<F>(["a"], { a: "first" }, { a: "edited" }, null, { a: "first" }).result.a).toBe("edited");
+    expect(mergeFields<F>(["a"], { a: "Done" }, { a: "To do" }, { a: "To do" }, { a: "Done" })).toMatchObject({
+      result: { a: "To do" }, sheetNeedsWrite: true, conflicts: [],
+    });
+  });
+  it("still takes an edit made in the sheet since", () => {
+    expect(mergeFields<F>(["a"], { a: "typed" }, { a: "To do" }, { a: "To do" }, { a: "Done" }).result.a).toBe("typed");
+  });
+});
+
 describe("planning a sync", () => {
+  it("does not let a blank status move a task it is matched to", () => {
+    const p = plan([{ name: SW, rows: [row(2, { title: "Repo setup" })] }], [task("SW-1", { status: "In Progress" })]);
+    expect(p.taskUpdates[0].changes).not.toHaveProperty("status");
+  });
+
   it("links existing tasks by title on the first sync instead of duplicating them", () => {
     const t = task("SW-3");
     const p = plan([{ name: SW, rows: [row(4, { title: "Repo Setup", start: "2026-09-21", end: "2026-09-27", status: "Not Started" })] }], [t]);

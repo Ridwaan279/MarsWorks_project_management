@@ -9,8 +9,9 @@ import { syncConfigured } from "@/lib/sheets/auth";
  * means the triggers have stopped -- typically because whoever installed them
  * lost access to the sheet -- and the two copies are drifting apart unseen.
  * That is the case worth shouting about; a healthy sync stays quiet.
+ * Guests are only told when it last synced: they can do nothing about the rest.
  */
-export async function SheetSyncStatus() {
+export async function SheetSyncStatus({ guest = false }: { guest?: boolean }) {
   if (!syncConfigured()) return null;
 
   const [last, lastOk] = await Promise.all([
@@ -28,6 +29,7 @@ export async function SheetSyncStatus() {
 
   const now = new Date();
   if (!lastOk?.finishedAt) {
+    if (guest) return null;
     return (
       <p className="max-w-sm text-warning">
         Google Sheets sync is configured but has never run. Open the sheet and choose
@@ -40,7 +42,7 @@ export async function SheetSyncStatus() {
   const staleMinutes = (now.getTime() - lastOk.finishedAt.getTime()) / 60_000;
   const failing = last && !last.ok;
 
-  if (failing || staleMinutes > 20) {
+  if (!guest && (failing || staleMinutes > 20)) {
     return (
       <p className="max-w-sm text-warning" title="The sheet syncs every 5 minutes when it is working.">
         Google Sheets {failing ? "sync is failing" : "has not synced"}; last good sync {ago}. In the

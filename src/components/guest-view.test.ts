@@ -7,7 +7,7 @@ import { TaskDrawer } from "./TaskDrawer";
 import { Timeline } from "./Timeline";
 import type { MemberView, TaskView, TeamView } from "@/lib/project";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }), useSearchParams: () => new URLSearchParams(), usePathname: () => "/board" }));
 
 const teams: TeamView[] = [
   { id: "mech", key: "MECH", name: "Mechanical", colour: "#ffaa00", description: null, defaultView: "BOARD" },

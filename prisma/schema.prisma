@@ -100,8 +100,9 @@ model Milestone {
   name        String
   description String?
   targetDate  DateTime
-  /// As Task.sheetBase, for milestone rows in the sheet.
+  /// As Task.sheetBase and sheetSent, for milestone rows in the sheet.
   sheetBase   Json?
+  sheetSent   Json?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -191,6 +192,9 @@ model Task {
   /// Google Sheet. The sync compares each side against this to tell which one
   /// changed since; see src/lib/sheets/merge.ts. Null until first synced.
   sheetBase Json?
+  /// What the last sync asked the sheet to write, until the sheet confirms it.
+  /// A cell still saying this is not an edit made in the sheet.
+  sheetSent Json?
 
   /// Earliest the work can begin regardless of predecessors (part delivery,
   /// lab access). The scheduler treats this as a hard lower bound.
@@ -202,7 +206,8 @@ model Task {
 
   /// Ordering within its Kanban column. Sparse (gaps of 1000) so a drag only
   /// rewrites the row that moved.
-  boardOrder Int @default(0)
+  /// A fraction, so a card dropped between two others always fits.
+  boardOrder Float @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

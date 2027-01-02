@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import Link from "next/link";
-import { format } from "date-fns";
+import { unfinished } from "@/lib/blocking";
+import { formatDay } from "@/lib/dates";
 import { loadProjectView } from "@/lib/project";
 import { BEHIND_MIN_TASKS, LATE_AFTER_DAYS, STALE_AFTER_DAYS } from "@/lib/schedule";
 import { currentViewer } from "@/lib/auth/session";
@@ -135,7 +136,7 @@ export default async function TeamsPage() {
                     <Count value={health.staleTasks} tone="text-warning" />
                     <td className="py-3 pl-4 text-right tabular-nums">
                       {health.forecastFinish
-                        ? format(health.forecastFinish, "d MMM")
+                        ? formatDay(health.forecastFinish, "d MMM")
                         : "–"}
                     </td>
                   </tr>
@@ -187,7 +188,7 @@ export default async function TeamsPage() {
                     detail={
                       <>
                         {team.name}
-                        {task.blockedBy.length > 0 ? `, waiting on ${task.blockedBy.map((b) => b.key).join(" and ")}` : ""}
+                        {unfinished(task.blockedBy).length > 0 ? `, waiting on ${unfinished(task.blockedBy).map((b) => b.key).join(" and ")}` : ""}
                       </>
                     }
                     // The reason is the point of the flag, and this page is
@@ -217,7 +218,8 @@ export default async function TeamsPage() {
           <section id="update" className="min-w-0 scroll-mt-20 lg:col-span-2">
             <SectionHeading count={stale.length}>Need an update</SectionHeading>
             <p className="mt-1 text-sm text-ink-2 text-pretty">
-              Nobody has moved these in a while. Open each one and move it to where it really is, or give it new dates.
+              Nobody has moved these in a while.
+              {viewer.guest ? "" : " Open each one and move it to where it really is, or give it new dates."}
             </p>
             <Rows rows={stale} columns />
           </section>
@@ -227,7 +229,9 @@ export default async function TeamsPage() {
       {undated.length > 0 ? (
         <section id="undated" data-tour="undated" className="mt-14 scroll-mt-20">
           <SectionHeading count={undated.length}>No end date</SectionHeading>
-          <p className="mt-1 text-sm text-ink-2">Open one and set its planned end to bring it into the forecast.</p>
+          <p className="mt-1 text-sm text-ink-2">
+            {viewer.guest ? "These are left out of the forecast until they have one." : "Open one and set its planned end to bring it into the forecast."}
+          </p>
           <ul className="mt-3 gap-x-10 sm:columns-2 lg:columns-3">
             {undated.map((task) => {
               const team = teamById.get(task.teamId)!;

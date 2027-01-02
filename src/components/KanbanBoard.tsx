@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import clsx from "clsx";
 import {
   DndContext,
@@ -23,6 +23,7 @@ import {
   SortableContext,
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
+  arrayMove,
 } from "@dnd-kit/sortable";
 import { BOARD_COLUMNS, isCurrent, type TaskStatus } from "@/lib/domain";
 import type {
@@ -78,7 +79,7 @@ const ORDER_GAP = 1000;
 /**
  * Sparse ordering: a card dropped between two others takes the midpoint of
  * their positions, so a move rewrites exactly one row instead of renumbering
- * the column. Positions are re-spaced only when two neighbours collide.
+ * the column.
  */
 function orderBetween(before?: number, after?: number): number {
   if (before === undefined && after === undefined) return ORDER_GAP;
@@ -133,6 +134,22 @@ export function KanbanBoard({
   }
   const [activeId, setActiveId] = useState<string | null>(null);
   const [openTaskId, setOpenTaskId] = useState<string | null>(initialTaskId ?? null);
+  // A link to a task can be followed from here too, e.g. from the alerts, which
+  // changes the address without loading the board again.
+  const linkedTask = useSearchParams().get("task");
+  const [seenLink, setSeenLink] = useState(linkedTask);
+  if (linkedTask !== seenLink) {
+    setSeenLink(linkedTask);
+    if (linkedTask) setOpenTaskId(linkedTask);
+  }
+  const closeTask = useCallback(() => {
+    setOpenTaskId(null);
+    // So the same link works a second time, and a reload stays on the board.
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("task")) return;
+    url.searchParams.delete("task");
+    window.history.replaceState(null, "", url.pathname + url.search);
+  }, []);
   // Empty means every team; see TeamFilter.
   const [teamFilter, setTeamFilter] = useState<string[]>(() => initialTeamFilter(initialTeamId, teams));
   const [assigneeFilter, setAssigneeFilter] = useState<string | "ALL">("ALL");
@@ -403,23 +420,31 @@ export function KanbanBoard({
     const targetStatus = statusOf(String(over.id));
     if (!targetStatus) return;
 
-    const column = (columns.get(targetStatus) ?? []).filter((t) => t.id !== taskId);
-    const overIndex = column.findIndex((t) => t.id === String(over.id));
-    const insertAt = overIndex === -1 ? column.length : overIndex;
-    const boardOrder = orderBetween(
-      column[insertAt - 1]?.boardOrder,
-      column[insertAt]?.boardOrder,
-    );
-
     const moved = tasks.find((t) => t.id === taskId);
     if (!moved) return;
+    const before = previous.find((t) => t.id === taskId);
+    // Picked up and put straight back down.
+    if (String(over.id) === taskId && before?.status === targetStatus) {
+      setTasks(previous);
+      return;
+    }
+    // Where the card was shown as it was let go: dropped on a card below its
+    // own place it goes after it, above it before. On the column itself, last.
+    const shown = columns.get(targetStatus) ?? [];
+    const from = shown.findIndex((t) => t.id === taskId);
+    const overIndex = shown.findIndex((t) => t.id === String(over.id));
+    const to = overIndex === -1 ? shown.length - 1 : overIndex;
+    const column = from === -1 ? shown : arrayMove(shown, from, to);
+    const boardOrder =
+      from === -1 ? moved.boardOrder : orderBetween(column[to - 1]?.boardOrder, column[to + 1]?.boardOrder);
+
     // Blocking asks why and what on first; until then the card stays put.
-    if (targetStatus === "BLOCKED" && previous.find((t) => t.id === taskId)?.status !== "BLOCKED") {
+    if (targetStatus === "BLOCKED" && before?.status !== "BLOCKED") {
       setTasks(previous);
       setBlockingId(taskId);
       return;
     }
-    if (moved.status === targetStatus && moved.boardOrder === boardOrder) return;
+    if (before?.status === targetStatus && before.boardOrder === boardOrder) return;
 
     setTasks((current) =>
       current.map((task) =>
@@ -515,7 +540,7 @@ export function KanbanBoard({
   // showing it as something they wait on (or that waits on them) right away.
   const handleTaskDeleted = useCallback(
     (deleted: TaskView) => {
-      setOpenTaskId(null);
+      closeTask();
       setTasks((current) =>
         current
           .filter((t) => t.id !== deleted.id)
@@ -532,7 +557,7 @@ export function KanbanBoard({
       setNotice(`Deleted ${deleted.key}: ${deleted.title}`);
       router.refresh();
     },
-    [router],
+    [router, closeTask],
   );
 
   /*
@@ -602,7 +627,7 @@ export function KanbanBoard({
   }, [firstOccupied]);
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] min-w-0 flex-col overflow-hidden">
+    <div data-fills-screen className="flex h-[calc(100dvh-3.5rem)] min-w-0 flex-col overflow-hidden">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-2.5 sm:px-6 sm:py-3">
         <div
           role="group"
@@ -786,6 +811,7 @@ export function KanbanBoard({
       </p>
 
       <DndContext
+        accessibility={{ screenReaderInstructions: { draggable: "Press Enter to open this task." } }}
         // Without one, dnd-kit numbers its descriptions from a counter that the
         // server and the browser do not share, and React warns of the mismatch.
         id="board"
@@ -860,7 +886,7 @@ export function KanbanBoard({
           allTasks={tasks}
           scheduled={scheduled[openTask.id]}
           canEdit={canEdit}
-          onClose={() => setOpenTaskId(null)}
+          onClose={closeTask}
           onSaved={handleTaskSaved}
           onChanged={handleTaskChanged}
           onBlock={canEdit ? () => setBlockingId(openTask.id) : undefined}

@@ -4,9 +4,11 @@ import { prisma } from "@/lib/db";
 import { requireWriteAccess } from "@/lib/auth/write-access";
 import { currentViewer } from "@/lib/auth/session";
 import { pokeSheet } from "@/lib/sheets/poke";
-import { keyAllocator } from "@/lib/task-keys";
-import { wouldCycle } from "@/lib/dependencies";
+import { keyAllocator, lockTeamKeys } from "@/lib/task-keys";
+import { lockDependencies, wouldCycle } from "@/lib/dependencies";
 import { CLEARS_BLOCK } from "@/lib/blocking";
+import { deriveProgress } from "@/lib/progress";
+import { isMissingReference, MissingReferenceError } from "@/lib/tasks/create";
 import { TASK_PRIORITIES, type TaskStatus } from "@/lib/domain";
 
 /**
@@ -56,9 +58,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const result = await prisma.$transaction(async (tx) => {
       const task = await tx.task.findUnique({
         where: { id },
-        select: { id: true, status: true, blockedByMemberId: true },
+        select: { id: true, status: true, blockedByMemberId: true, progress: true, subtasks: { select: { done: true } } },
       });
       if (!task) throw new Refused("That task no longer exists.", 404);
+      await lockDependencies(tx);
+      const newIn = blockers.flatMap((b) => (b.kind === "new" ? [b.teamId] : []));
+      const teams = await tx.team.findMany({ where: { id: { in: newIn } }, select: { key: true } });
+      await lockTeamKeys(tx, teams.map((t) => t.key));
 
       const blockerIds: string[] = [];
       const created: { id: string; key: string; title: string; teamId: string }[] = [];
@@ -127,6 +133,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
           status: "BLOCKED",
           flagged: true,
           flagReason: reason,
+          // As leaving Done any other way: it is not finished after all.
+          actualEnd: null,
+          progress: deriveProgress("BLOCKED", task.subtasks, task.progress),
           // Adding to what an already Blocked task waits on keeps who blocked it.
           blockedByMemberId:
             task.status === "BLOCKED" && task.blockedByMemberId ? task.blockedByMemberId : (viewer.member?.id ?? null),
@@ -138,6 +147,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     return NextResponse.json(result);
   } catch (error) {
     if (error instanceof Refused) return NextResponse.json({ error: error.message }, { status: error.status });
+    if (isMissingReference(error)) {
+      return NextResponse.json({ error: new MissingReferenceError().message }, { status: 400 });
+    }
     console.error("Failed to block task", error);
     return NextResponse.json({ error: "Could not block that task. Try again in a moment." }, { status: 500 });
   }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Avatar } from "./ui";
 import { BuiltBy } from "./BuiltBy";
+import { ClosingDetails } from "./ClosingDetails";
 import { WebsiteLink } from "./WebsiteLink";
 
 /**
@@ -10,7 +11,7 @@ import { WebsiteLink } from "./WebsiteLink";
  */
 export function UserMenu({ name, role, email, guest = false }: { name: string; role: string; email: string | null; guest?: boolean }) {
   return (
-    <details className="group relative">
+    <ClosingDetails className="group relative">
       <summary
         aria-label={`Signed in as ${name}`}
         title={`Signed in as ${name}`}
@@ -46,6 +47,6 @@ export function UserMenu({ name, role, email, guest = false }: { name: string; r
           <BuiltBy />
         </div>
       </div>
-    </details>
+    </ClosingDetails>
   );
 }

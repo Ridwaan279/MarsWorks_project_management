@@ -2,18 +2,13 @@ import { NextResponse } from "next/server";
 import { requireWriteAccess } from "@/lib/auth/write-access";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { httpUrl } from "@/lib/tasks/create";
 
 const createLink = z.object({
   label: z.string().trim().min(1).max(120),
   // Only http(s). A javascript: or data: URL rendered into an anchor is an
   // injection vector, and nothing legitimate here needs another scheme.
-  url: z
-    .string()
-    .trim()
-    .url()
-    .refine((value) => /^https?:\/\//i.test(value), {
-      message: "Link must start with http:// or https://",
-    }),
+  url: httpUrl,
 });
 
 export async function POST(

@@ -270,7 +270,8 @@ async function main() {
         workstreamId: task.workstream
           ? workstreamIds.get(workstreamKey(task.team, task.workstream)) ?? null
           : null,
-        links: task.link ? { create: [{ label: "Source", url: task.link }] } : undefined,
+        // Only real addresses: some cells hold just a document's name.
+        links: task.link && /^https?:\/\//i.test(task.link) ? { create: [{ label: "Source", url: task.link }] } : undefined,
         subtasks: task.subtasks?.length
           ? {
               create: task.subtasks.map((title, i) => ({

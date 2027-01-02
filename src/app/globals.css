@@ -413,3 +413,22 @@ button:not(:disabled):active {
 .hero-rover {
   mask-image: linear-gradient(to right, transparent, black 42%);
 }
+
+/* The board and the timeline scroll inside themselves and fill what the header
+   leaves. Where a notice sits under the header too, as it does for guests,
+   that is less than the height they allow for on their own. */
+body:has([data-fills-screen]) {
+  display: flex;
+  height: 100dvh;
+  flex-direction: column;
+}
+body:has([data-fills-screen]) > * {
+  flex-shrink: 0;
+}
+body:has([data-fills-screen]) > main {
+  min-height: 0;
+  flex: 1;
+}
+body:has([data-fills-screen]) [data-fills-screen] {
+  height: 100%;
+}

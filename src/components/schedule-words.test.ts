@@ -37,7 +37,7 @@ describe("the Schedule section says where each number comes from", () => {
     expect(html).toContain("45 days late"); // the section's badge
     expect(html).toContain(">45 days<");
     expect(html).toContain("has passed and it isn&#x27;t marked Done, so it&#x27;s due now.");
-    expect(html).toContain("Expected 45 days after its planned end. Late means more than 10.");
+    expect(html).toContain("45 days past its planned end. Late means more than 10.");
     expect(html).toContain("Wheel build");
     expect(html).not.toMatch(/>Float<|critical path|>Can start<|>Must finish by<|Forecast finish/i);
   });

@@ -43,6 +43,7 @@ import {
   type StatusVocabulary,
   type TaskFields,
 } from "./schema";
+import { isPlausibleDay } from "../dates";
 import { normaliseStatus } from "../domain";
 
 export interface AppTask {
@@ -50,12 +51,15 @@ export interface AppTask {
   key: string;
   fields: TaskFields;
   base: Partial<TaskFields> | null;
+  /** What the last sync wrote to its row, if that is not confirmed yet. */
+  sent?: Partial<TaskFields> | null;
 }
 
 export interface AppMilestone {
   id: string;
   fields: MilestoneFields;
   base: Partial<MilestoneFields> | null;
+  sent?: Partial<MilestoneFields> | null;
 }
 
 export interface PlanInput {
@@ -103,7 +107,8 @@ function validDate(y: number, m: number, d: number): string | undefined {
   if (date.getUTCFullYear() !== y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) {
     return undefined;
   }
-  return date.toISOString().slice(0, 10);
+  const day = date.toISOString().slice(0, 10);
+  return isPlausibleDay(day) ? day : undefined;
 }
 
 /**
@@ -174,8 +179,12 @@ function readTaskRow(
     warnings.push(`${where} "${row.title.trim()}" ends before it starts.`);
   }
 
+  // Blank says nothing, so it must not move a task it is matched to. A row
+  // that makes a new task starts in To do.
   const status = readStatus(row.status, vocabulary);
-  if (status === undefined) {
+  if (row.status.trim() === "") {
+    // Left unread.
+  } else if (status === undefined) {
     warnings.push(`${where}: "${row.status}" is not a status the website knows.`);
   } else if (row.status.trim().toLowerCase() !== MILESTONE_STATUS.toLowerCase()) {
     fields.status = status;
@@ -212,6 +221,7 @@ export function mergeFields<F extends { [K in keyof F]: string }>(
   sheet: Partial<F>,
   app: F,
   base: Partial<F> | null,
+  sent: Partial<F> | null = null,
 ): Merged<F> {
   const result = { ...app };
   const changes: Partial<F> = {};
@@ -226,6 +236,7 @@ export function mergeFields<F extends { [K in keyof F]: string }>(
     let r: F[keyof F];
     if (s === undefined) r = a; // unreadable cell: keep the website's value and rewrite it
     else if (s === a) r = a;
+    else if (s === sent?.[key]) r = a; // only our own last write, and the website has moved on since
     else if (b === undefined) r = s !== "" ? s : a; // never agreed: the sheet wins where filled
     else if (s === b) r = a; // changed on the website only
     else if (a === b) r = s; // changed in the sheet only
@@ -495,7 +506,7 @@ export function planSync(input: PlanInput): Plan {
 }
 
 function linkTask(plan: Plan, task: AppTask, sheet: Partial<TaskFields>, at?: RowLocation) {
-  const merged = mergeFields<TaskFields>(TASK_FIELDS, sheet, task.fields, task.base);
+  const merged = mergeFields<TaskFields>(TASK_FIELDS, sheet, task.fields, task.base, task.sent);
   const { result } = merged;
 
   plan.taskUpdates.push({ id: task.id, changes: merged.changes, base: merged.base });
@@ -526,6 +537,7 @@ function linkMilestone(
     sheet,
     milestone.fields,
     milestone.base,
+    milestone.sent,
   );
   plan.milestoneUpdates.push({ id: milestone.id, changes: merged.changes, base: merged.base });
   if (merged.conflicts.length > 0) plan.conflicts += 1;

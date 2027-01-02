@@ -1,5 +1,5 @@
+import { formatDay } from "@/lib/dates";
 import clsx from "clsx";
-import { format } from "date-fns";
 import { side } from "./rover/team/pictures";
 import { SectionHeading } from "./ui";
 
@@ -121,7 +121,7 @@ export function MilestoneRoute({ stops, aside }: { stops: RouteStop[]; aside?: R
                 </div>
                 <div className="min-w-0 xl:pt-4 xl:pr-1 xl:pl-[9%]">
                   <p className={clsx("text-[15px] leading-snug text-pretty", stop.away < 0 ? "text-ink-2" : "font-semibold")}>{stop.name}</p>
-                  <p className="mt-1 text-sm text-ink-2 tabular-nums">{format(stop.date, "d MMM yyyy")}</p>
+                  <p className="mt-1 text-sm text-ink-2 tabular-nums">{formatDay(stop.date, "d MMM yyyy")}</p>
                   {stop.note ? <p className="text-sm">{stop.note}</p> : null}
                 </div>
               </li>

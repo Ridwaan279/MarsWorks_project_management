@@ -1,8 +1,8 @@
 import clsx from "clsx";
 import Link from "next/link";
-import { differenceInCalendarDays, format } from "date-fns";
+import { formatDay } from "@/lib/dates";
 import { loadProjectView } from "@/lib/project";
-import { STATUS_LABEL } from "@/lib/domain";
+import { daysBetween, STATUS_LABEL } from "@/lib/domain";
 import { currentViewer } from "@/lib/auth/session";
 import { EmptyState, HealthLabel, SectionHeading, formatDays } from "@/components/ui";
 import { MilestoneRoute } from "@/components/MilestoneRoute";
@@ -58,7 +58,7 @@ export default async function OverviewPage() {
     if (t.milestoneId) openByMilestone.set(t.milestoneId, (openByMilestone.get(t.milestoneId) ?? 0) + 1);
   }
   const milestones = project.milestones.filter(
-    (m) => openByMilestone.has(m.id) || differenceInCalendarDays(m.targetDate, project.asOf) >= 0,
+    (m) => openByMilestone.has(m.id) || daysBetween(project.asOf, m.targetDate) >= 0,
   );
 
   return (
@@ -78,7 +78,7 @@ export default async function OverviewPage() {
           />
         </picture>
         <div className="relative flex min-h-[25rem] flex-col gap-2 px-5 py-6 sm:min-h-[19rem] sm:max-w-[30rem] sm:px-8 sm:py-8 lg:max-w-[34rem]">
-          <p className="text-sm text-[#b9bec7] tabular-nums">{format(project.asOf, "EEEE d MMMM yyyy")}</p>
+          <p className="text-sm text-[#b9bec7] tabular-nums">{formatDay(project.asOf, "EEEE d MMMM yyyy")}</p>
           <h1 className="type-wide text-[2rem] leading-[1.08] font-bold tracking-tight text-balance sm:text-[2.75rem]">
             {behindCount > 0
               ? <>{behindCount} of {project.teams.length} {SUB_TEAMS} {behindCount === 1 ? "is" : "are"} behind schedule</>
@@ -107,7 +107,7 @@ export default async function OverviewPage() {
             )}
           </p>
           <div className="text-sm text-[#b9bec7]">
-            <SheetSyncStatus />
+            <SheetSyncStatus guest={viewer.guest} />
           </div>
         </div>
       </header>
@@ -164,7 +164,7 @@ export default async function OverviewPage() {
                             {health.undatedTasks} without an end date
                           </span>
                         ) : health.forecastFinish ? (
-                          `On track for ${format(health.forecastFinish, "d MMM")}`
+                          `On track for ${formatDay(health.forecastFinish, "d MMM")}`
                         ) : (
                           "All work complete"
                         )}
@@ -216,7 +216,7 @@ export default async function OverviewPage() {
                         value={
                           task.plannedEnd ? (
                             <span className={late ? "font-medium text-danger" : "text-ink-2"}>
-                              {task.plannedEnd < project.asOf ? "Was due" : "Due"} {format(task.plannedEnd, "d MMM")}
+                              {task.plannedEnd < project.asOf ? "Was due" : "Due"} {formatDay(task.plannedEnd, "d MMM")}
                             </span>
                           ) : (
                             <span className="text-warning">No end date</span>
@@ -245,7 +245,7 @@ export default async function OverviewPage() {
             aside={anyMilestoneWork ? undefined : "No tasks with an end date are linked to these yet, so there is no forecast for them."}
             stops={milestones.map((milestone) => {
               const forecast = project.schedule.milestones.find((m) => m.id === milestone.id);
-              const away = differenceInCalendarDays(milestone.targetDate, project.asOf);
+              const away = daysBetween(project.asOf, milestone.targetDate);
               const open = openByMilestone.get(milestone.id) ?? 0;
               return {
                 id: milestone.id,

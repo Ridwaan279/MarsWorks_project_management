@@ -142,7 +142,9 @@ interface Placement {
 function place(target: Element | null, cardHeight: number): Placement {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  if (!target) {
+  const r = target?.getBoundingClientRect();
+  // Folded away, as the board's filters are on a phone: nothing to point at.
+  if (!r || (r.width === 0 && r.height === 0)) {
     return {
       top: Math.max(16, vh / 2 - cardHeight / 2),
       left: Math.max(16, vw / 2 - CARD_W / 2),
@@ -150,7 +152,6 @@ function place(target: Element | null, cardHeight: number): Placement {
     };
   }
 
-  const r = target.getBoundingClientRect();
   const pad = 6;
   const spot = {
     top: r.top - pad,
@@ -172,28 +173,26 @@ function place(target: Element | null, cardHeight: number): Placement {
   return { top, left, spot };
 }
 
+/** The guide to the page being looked at; nothing on a page without one. */
 export function HelpButton() {
   const pathname = usePathname();
+  const guide = GUIDES[pathname];
+  return guide ? <Guide key={pathname} guide={guide} /> : null;
+}
+
+function Guide({ guide }: { guide: (typeof GUIDES)[string] }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   const [mounted, setMounted] = useState(false);
   const [placement, setPlacement] = useState<Placement | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
-  const guide = GUIDES[pathname] ?? GUIDES["/"];
   const last = guide.steps.length - 1;
   const current = guide.steps[step];
 
   // The portal needs document.body, which only exists after hydration.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => setMounted(true), []);
-
-  const [seenPath, setSeenPath] = useState(pathname);
-  if (pathname !== seenPath) {
-    setSeenPath(pathname);
-    setOpen(false);
-    setStep(0);
-  }
 
   const close = useCallback(() => setOpen(false), []);
 

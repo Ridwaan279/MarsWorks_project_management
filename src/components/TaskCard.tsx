@@ -3,6 +3,7 @@
 import clsx from "clsx";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { unfinished } from "@/lib/blocking";
 import type { MemberView, TaskView, TeamView } from "@/lib/project";
 import type { ScheduledTask } from "@/lib/schedule";
 import { needsUpdateReason } from "./schedule-words";
@@ -83,7 +84,8 @@ export function TaskCardBody({
   const undated = !task.plannedEnd && task.status !== "DONE";
   const tight = Boolean(scheduled?.isCritical) && task.status !== "DONE";
   const urgent = task.priority === "CRITICAL";
-  const waitingOn = task.blockedBy.length;
+  const waitingFor = unfinished(task.blockedBy);
+  const waitingOn = waitingFor.length;
 
   return (
     <div
@@ -191,8 +193,8 @@ export function TaskCardBody({
             <li title="If this task finishes late, the work after it does too.">No spare time</li>
           ) : null}
           {waitingOn > 0 ? (
-            <li title={task.blockedBy.map((b) => `${b.key} ${b.title}`).join(", ")}>
-              Waiting on {waitingOn === 1 ? task.blockedBy[0].key : `${waitingOn} tasks`}
+            <li title={waitingFor.map((b) => `${b.key} ${b.title}`).join(", ")}>
+              Waiting on {waitingOn === 1 ? waitingFor[0].key : `${waitingOn} tasks`}
             </li>
           ) : null}
         </ul>
@@ -293,6 +295,8 @@ export function SortableTaskCard(props: TaskCardProps) {
         tabIndex={0}
         onClick={() => props.onOpen(props.task.id)}
         onKeyDown={(event) => {
+          // Its buttons answer their own keys.
+          if (event.target !== event.currentTarget) return;
           if (event.key === "Enter" || event.key === " ") {
             event.preventDefault();
             props.onOpen(props.task.id);

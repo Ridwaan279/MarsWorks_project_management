@@ -39,3 +39,14 @@ export async function wouldCycle(
   }
   return false;
 }
+
+/**
+ * Hold while checking for a loop and adding the link, in every transaction
+ * that adds one. Two people linking two tasks in opposite directions at once
+ * would otherwise both pass the check.
+ */
+export async function lockDependencies(tx: Prisma.TransactionClient) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${DEPENDENCY_LOCK})`;
+}
+// Any stable number that no other lock uses.
+const DEPENDENCY_LOCK = 0xdeb5;

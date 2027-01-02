@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { format } from "date-fns";
+import { formatDay } from "@/lib/dates";
 import type { MilestoneView, TaskView, TeamView } from "@/lib/project";
 import { FIELD, HealthLabel, LABEL, PageHeader, SectionHeading, TeamDot, formatDays } from "./ui";
 import { TaskRow } from "./TaskRow";
@@ -42,7 +42,7 @@ interface Props {
 
 export function ImpactSimulator({ tasks, teams, milestones, initialTaskId }: Props) {
   const open = useMemo(() => tasks.filter((t) => t.status !== "DONE"), [tasks]);
-  const [taskId, setTaskId] = useState(initialTaskId ?? open[0]?.id ?? "");
+  const [taskId, setTaskId] = useState((open.find((t) => t.id === initialTaskId) ?? open[0])?.id ?? "");
   const [days, setDays] = useState(7);
   const [result, setResult] = useState<ImpactResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -207,7 +207,7 @@ export function ImpactSimulator({ tasks, teams, milestones, initialTaskId }: Pro
                             <div className="min-w-0 flex-1">
                               <p className="text-[15px] leading-snug font-medium">{milestone.name}</p>
                               <p className="mt-0.5 text-sm text-ink-2">
-                                {target ? `Due ${format(new Date(target.targetDate), "d MMM")}. ` : null}
+                                {target ? `Due ${formatDay(target.targetDate, "d MMM")}. ` : null}
                                 Was {formatDays(milestone.varianceBefore)}, now{" "}
                                 <HealthLabel
                                   level={

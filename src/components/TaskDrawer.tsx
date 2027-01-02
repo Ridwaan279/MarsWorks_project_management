@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { format } from "date-fns";
+import { useRouter } from "next/navigation";
 import {
   PRIORITY_LABEL,
   STATUS_LABEL,
@@ -18,6 +18,7 @@ import type {
   TeamView,
   WorkstreamView,
 } from "@/lib/project";
+import { formatDay } from "@/lib/dates";
 import type { ScheduledTask } from "@/lib/schedule";
 import { expectedReason, lateReason, needsUpdateLabel, needsUpdateReason, spareTimeLabel, spareTimeReason } from "./schedule-words";
 import { AssigneePicker } from "./AssigneePicker";
@@ -101,6 +102,9 @@ function Disclosure({
   );
 }
 
+/** What people write at length, and would mind losing. */
+const TEXT_FIELDS = ["title", "description", "notes"] as const;
+
 export function TaskDrawer({
   canEdit,
   task,
@@ -142,9 +146,18 @@ export function TaskDrawer({
     return next;
   }
 
+  const router = useRouter();
+  // The text each edit started from. It stays put when the board reloads under
+  // a half-written change, so saving over someone else's is still noticed.
+  const [startedFrom, setStartedFrom] = useState<Pick<TaskView, (typeof TEXT_FIELDS)[number]>>(task);
   const [seenTask, setSeenTask] = useState(task);
   if (task !== seenTask) {
     setSeenTask(task);
+    const from = { title: task.title, description: task.description, notes: task.notes };
+    for (const field of TEXT_FIELDS) {
+      if (draft[field] !== seenTask[field]) Object.assign(from, { [field]: startedFrom[field] });
+    }
+    setStartedFrom(from);
     setDraft(rebaseDraft(draft, seenTask, task, pending));
   }
 
@@ -220,13 +233,23 @@ export function TaskDrawer({
       const response = await fetch(`/api/tasks/${task.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(changes),
+        body: JSON.stringify({
+          ...changes,
+          // So it is refused, not overwritten, if someone else got there first.
+          was: Object.fromEntries(TEXT_FIELDS.filter((k) => k in changes).map((k) => [k, startedFrom[k]])),
+        }),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null);
+        const fields = body?.details?.fieldErrors;
+        // Someone else's version, ready for when the task is opened again.
+        if (response.status === 409) router.refresh();
         setError(
-          body?.details?.fieldErrors?.plannedEnd?.[0] ??
-            "Could not save. Check your connection and try again.",
+          fields?.plannedEnd?.[0] ??
+            fields?.plannedStart?.[0] ??
+            (body?.error && [400, 409].includes(response.status) && !body.details
+              ? body.error
+              : await refusal(new Response(JSON.stringify(body), { status: response.status }), "the task")),
         );
         return;
       }
@@ -546,6 +569,7 @@ export function TaskDrawer({
             </label>
             <AutoGrowTextarea
               id="task-title"
+              maxLength={200}
               rows={1}
               value={draft.title}
               onChange={(e) => setDraft({ ...draft, title: e.target.value.replace(/\n/g, " ") })}
@@ -798,14 +822,21 @@ export function TaskDrawer({
                     key={link.id}
                     className="flex items-center gap-2 rounded-md bg-panel px-3 py-2"
                   >
-                    <a
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-w-0 flex-1 truncate rounded text-sm text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                    >
-                      {link.label}
-                    </a>
+                    {/^https?:\/\//i.test(link.url) ? (
+                      <a
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="min-w-0 flex-1 truncate rounded text-sm text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      >
+                        {link.label}
+                      </a>
+                    ) : (
+                      // A document's name from the old spreadsheets, not an address.
+                      <span className="min-w-0 flex-1 truncate text-sm text-ink">
+                        {link.label}: {link.url}
+                      </span>
+                    )}
                     {canEdit ? (
                       <button
                         type="button"
@@ -1044,9 +1075,9 @@ export function TaskDrawer({
                   label="Planned"
                   value={
                     task.plannedStart && task.plannedEnd
-                      ? `${format(task.plannedStart, "d MMM")} – ${format(task.plannedEnd, "d MMM")}`
+                      ? `${formatDay(task.plannedStart, "d MMM")} – ${formatDay(task.plannedEnd, "d MMM")}`
                       : task.plannedEnd
-                        ? `By ${format(task.plannedEnd, "d MMM")}`
+                        ? `By ${formatDay(task.plannedEnd, "d MMM")}`
                         : "No dates set"
                   }
                   reason={task.plannedEnd ? "The dates set on this task." : "With no end date it never counts as late, and can't make other work late."}
@@ -1056,7 +1087,7 @@ export function TaskDrawer({
                   <>
                     <ScheduleRow
                       label="Expected"
-                      value={`${format(scheduled.earliestStart, "d MMM")} – ${format(scheduled.earliestFinish, "d MMM")}`}
+                      value={`${formatDay(scheduled.earliestStart, "d MMM")} – ${formatDay(scheduled.earliestFinish, "d MMM")}`}
                       reason={expectedReason(scheduled, task.plannedEnd, (id) => allTasks.find((t) => t.id === id))}
                     />
                     {scheduled.planVarianceDays !== null ? (
@@ -1090,12 +1121,14 @@ export function TaskDrawer({
                   </>
                 )}
               </dl>
-              <Link
-                href={`/impact?task=${task.id}`}
-                className="inline-block rounded text-sm text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                What happens if this slips?
-              </Link>
+              {task.status === "DONE" ? null : (
+                <Link
+                  href={`/impact?task=${task.id}`}
+                  className="inline-block rounded text-sm text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  What happens if this slips?
+                </Link>
+              )}
             </Disclosure>
           ) : null}
 
@@ -1116,7 +1149,7 @@ export function TaskDrawer({
             {canEdit ? <button
               type="button"
               onClick={save}
-              disabled={!dirty || saving}
+              disabled={!dirty || saving || !draft.title.trim()}
               className={BUTTON_PRIMARY}
             >
               {saving ? "Saving…" : "Save changes"}
@@ -1216,14 +1249,20 @@ function TaskRefLink({
   );
   if (!onOpen) return <span className="flex min-w-0 flex-1 items-center gap-2">{content}</span>;
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(id)}
+    // A link, not a button: the panel's fields are switched off for guests, and
+    // that takes buttons with it.
+    <Link
+      href={`/board?task=${id}`}
+      onClick={(event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        onOpen(id);
+      }}
       title={`Open ${taskKey}`}
       className="flex min-w-0 flex-1 items-center gap-2 rounded text-left hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
     >
       {content}
-    </button>
+    </Link>
   );
 }
 

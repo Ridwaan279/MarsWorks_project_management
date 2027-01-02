@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import clsx from "clsx";
+import { ClosingDetails } from "./ClosingDetails";
 import { TeamFilter } from "./TeamFilter";
+import { formatDay } from "@/lib/dates";
 import { initialTeamFilter } from "@/lib/team-filter";
 import { checklistProgress } from "@/lib/progress";
 import { academicWeeks, type PeriodKind } from "@/lib/academic";
-import { format } from "date-fns";
 import {
   addDays,
   daysBetween,
@@ -119,6 +120,8 @@ function barOf(task: TaskView, sched: ScheduledTask): { from: Date; due: Date; t
 
 /** How much of the recent past is in view when the chart opens. */
 const LEAD_DAYS = 14;
+/** Four years. One task dated 2206 must not stop everyone's browser. */
+const MAX_DAYS = 1461;
 /**
  * Width of the frozen task-name column.
  *
@@ -268,7 +271,7 @@ export function Timeline({
     const toFill = opensAt + Math.ceil(Math.max(0, viewportWidth - RAIL) / dayWidth);
     return {
       start: chartStart,
-      totalDays: Math.max(daysBetween(chartStart, startOfDay(latest)) + 7, 14, toFill),
+      totalDays: Math.min(Math.max(daysBetween(chartStart, startOfDay(latest)) + 7, 14, toFill), MAX_DAYS),
     };
   }, [visible, scheduled, milestones, today, range, viewportWidth, RAIL, dayWidth]);
 
@@ -408,7 +411,7 @@ export function Timeline({
   }, [range, zoom]);
 
   return (
-    <div ref={rootRef} className="flex h-[calc(100dvh-3.5rem)] flex-col">
+    <div ref={rootRef} data-fills-screen className="flex h-[calc(100dvh-3.5rem)] flex-col">
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 sm:px-6">
         <SearchBox value={query} onChange={setQuery} className="w-full sm:w-56" />
         <div data-tour="filters">
@@ -479,11 +482,11 @@ export function Timeline({
 
         {/* What the colours mean, behind a button: nine swatches across the top
             of the page was more key than chart. */}
-        <details className="relative">
+        <ClosingDetails className="relative">
           <summary className={`flex cursor-pointer list-none items-center ${TOOLBAR_CONTROL} [&::-webkit-details-marker]:hidden`}>
             Key
           </summary>
-          <dl className="absolute top-full right-0 z-40 mt-1.5 w-72 space-y-2.5 rounded-xl border border-line-strong bg-panel p-4 text-sm shadow-xl shadow-black/30 max-sm:right-auto max-sm:left-0">
+          <dl className="absolute top-full right-0 z-40 mt-1.5 w-72 space-y-2.5 rounded-xl border border-line-strong bg-panel p-4 text-sm shadow-xl shadow-black/30">
             {viewerId ? <KeyItem swatch={{ boxShadow: BAR_GLOW, backgroundColor: "var(--color-line)" }}>Your tasks</KeyItem> : null}
             <KeyItem swatch={{ backgroundColor: "var(--team-electronics)" }}>Planned dates, in the sub-team&apos;s colour</KeyItem>
             <KeyItem swatch={{ backgroundColor: overFill("var(--team-electronics)") }}>Running past its end date</KeyItem>
@@ -495,20 +498,16 @@ export function Timeline({
             <KeyItem swatch={{ backgroundColor: periodTint("holiday", 40) }}>University holidays</KeyItem>
             <KeyItem swatch={{ backgroundColor: periodTint("exams", 40) }}>Exams</KeyItem>
           </dl>
-        </details>
+        </ClosingDetails>
       </div>
 
-      {grouped.length === 0 ? (
-        <p className="px-6 py-8 text-sm text-ink-2">
-          No tasks match these filters.
-        </p>
-      ) : (
-        /*
-         * One scroll container for both axes. The task names are ordinary
-         * cells pinned with `position: sticky; left: 0`, so they scroll
-         * vertically with their own bars instead of being a separate pane
-         * that has to be kept in step.
-         */
+      {/*
+       * One scroll container for both axes. The task names are ordinary
+       * cells pinned with `position: sticky; left: 0`, so they scroll
+       * vertically with their own bars instead of being a separate pane
+       * that has to be kept in step. It stays when no task matches, so it is
+       * still where it was once one does.
+       */}
         <div
           ref={chartRef}
           data-tour="chart"
@@ -523,7 +522,7 @@ export function Timeline({
               style={{ height: HEADER_HEIGHT }}
             >
               <div
-                className="sticky left-0 z-10 flex shrink-0 items-end justify-between gap-2 border-r border-line bg-canvas px-3 pb-2 text-sm font-medium text-ink-2"
+                className="sticky left-0 z-20 flex shrink-0 items-end justify-between gap-2 border-r border-line bg-canvas px-3 pb-2 text-sm font-medium text-ink-2"
                 style={{ width: RAIL }}
               >
                 <span>Task</span>
@@ -552,7 +551,7 @@ export function Timeline({
                       className="sticky inline-block px-2 text-sm leading-[30px] font-bold whitespace-nowrap text-ink"
                       style={{ left: RAIL }}
                     >
-                      {format(month.first, month.days * dayWidth < 90 ? "MMM" : "MMMM yyyy")}
+                      {formatDay(month.first, month.days * dayWidth < 90 ? "MMM" : "MMMM yyyy")}
                     </span>
                   </div>
                 ))}
@@ -563,7 +562,7 @@ export function Timeline({
                   return (
                     <div
                       key={`week-${week.offset}`}
-                      title={`${week.long || "Week"}, week of ${format(week.monday, "d MMM yyyy")}`}
+                      title={`${week.long || "Week"}, week of ${formatDay(week.monday, "d MMM yyyy")}`}
                       className={clsx(
                         "absolute overflow-hidden border-t border-l border-line",
                         zoom === "compact" ? "px-1" : "px-2",
@@ -577,7 +576,7 @@ export function Timeline({
                       }}
                     >
                       <span className="block truncate pt-1 text-[13px] leading-4 font-semibold tabular-nums">
-                        {format(week.monday, "d")}
+                        {formatDay(week.monday, "d")}
                       </span>
                       <span className={clsx("block truncate text-[11px] leading-[14px]", current ? "" : "text-ink-2")}>
                         {(zoom === "compact" ? week.short : week.label) || "\u00a0"}
@@ -647,7 +646,7 @@ export function Timeline({
                       ? milestonesInView.map(({ milestone, offset }) => (
                           <span
                             key={milestone.id}
-                            title={`${milestone.name}, ${format(new Date(milestone.targetDate), "d MMM yyyy")}`}
+                            title={`${milestone.name}, ${formatDay(milestone.targetDate, "d MMM yyyy")}`}
                             className="absolute top-1/2 h-3.5 w-3.5 -translate-1/2 rotate-45 rounded-[2px] bg-milestone"
                             style={{ left: offset * dayWidth }}
                           />
@@ -686,12 +685,16 @@ export function Timeline({
                               )}
                               style={{ height: BAR_HEIGHT, ...(left > chartWidth - 70 ? { right: chartWidth - left } : { left }) }}
                             >
-                              {format(new Date(milestone.targetDate), "d MMM")}
+                              {formatDay(milestone.targetDate, "d MMM")}
                             </span>
                           </Row>
                         );
                       })}
                 </div>
+              ) : null}
+
+              {grouped.length === 0 ? (
+                <p className="sticky left-0 z-10 border-r border-line bg-canvas px-3 py-8 text-sm text-ink-2" style={{ width: RAIL }}>No tasks match these filters.</p>
               ) : null}
 
               {grouped.map(({ team, groups, count, late, span }) => {
@@ -717,7 +720,7 @@ export function Timeline({
                   >
                     {span && !open ? (
                       <span
-                        title={`${team.name}: ${format(span.from, "d MMM")} – ${format(span.to, "d MMM")}`}
+                        title={`${team.name}: ${formatDay(span.from, "d MMM")} – ${formatDay(span.to, "d MMM")}`}
                         className="absolute top-1/2 -translate-y-1/2 rounded-[4px]"
                         style={{
                           left: daysBetween(start, span.from) * dayWidth,
@@ -826,18 +829,19 @@ export function Timeline({
             </div>
           </div>
         </div>
-      )}
     </div>
   );
 }
 
+const monthAfter = (first: Date) => new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 1));
+
 /** The months the chart passes through, clipped to it. */
 function monthsAcross(start: Date, totalDays: number): { offset: number; days: number; first: Date }[] {
   const months: { offset: number; days: number; first: Date }[] = [];
-  for (let first = new Date(start.getFullYear(), start.getMonth(), 1); ; first = new Date(first.getFullYear(), first.getMonth() + 1, 1)) {
+  for (let first = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1)); ; first = monthAfter(first)) {
     const offset = Math.max(0, daysBetween(start, first));
     if (offset >= totalDays) return months;
-    const next = daysBetween(start, new Date(first.getFullYear(), first.getMonth() + 1, 1));
+    const next = daysBetween(start, monthAfter(first));
     months.push({ offset, days: Math.min(next, totalDays) - offset, first });
   }
 }
@@ -868,7 +872,7 @@ function SectionToggle({ name, count, late = 0, open, onToggle }: { name: string
 }
 
 const daysAway = (days: number) => (days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`);
-const shortDate = (date: Date) => format(date, "d MMM");
+const shortDate = (date: Date) => formatDay(date, "d MMM");
 
 /**
  * One task's bar: solid for its planned dates, and on in a paler shade, or in

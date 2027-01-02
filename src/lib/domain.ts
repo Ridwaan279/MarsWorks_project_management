@@ -193,14 +193,19 @@ export function daysBetween(from: Date, to: Date): number {
   return Math.round((startOfDay(to).getTime() - startOfDay(from).getTime()) / MS_PER_DAY);
 }
 
+/*
+ * A planned date is a calendar day, stored as midnight UTC. Everything below
+ * and everything that shows one works in UTC (formatDay, in lib/dates.ts):
+ * anywhere west of London, the same moment is still the day before.
+ */
 export function startOfDay(d: Date): Date {
   const copy = new Date(d);
-  copy.setHours(0, 0, 0, 0);
+  copy.setUTCHours(0, 0, 0, 0);
   return copy;
 }
 
 export function addDays(d: Date, days: number): Date {
   const copy = startOfDay(d);
-  copy.setDate(copy.getDate() + days);
+  copy.setUTCDate(copy.getUTCDate() + days);
   return copy;
 }
