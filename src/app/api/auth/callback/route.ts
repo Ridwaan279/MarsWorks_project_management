@@ -15,8 +15,14 @@ import { verifyToken } from "@/lib/auth/token";
  */
 export async function GET(request: NextRequest) {
   const setup = authSetup();
+  const flow =
+    setup.mode === "on"
+      ? await verifyToken<FlowClaims>(request.cookies.get(OAUTH_COOKIE)?.value, setup.secret, "oauth")
+      : null;
+  // Where they were going is kept, so trying again still gets them there.
   const fail = (reason: string) => {
-    const response = NextResponse.redirect(siteUrl(request, `/login?error=${reason}`));
+    const next = flow && flow.next !== "/" ? `&next=${encodeURIComponent(flow.next)}` : "";
+    const response = NextResponse.redirect(siteUrl(request, `/login?error=${reason}${next}`));
     response.cookies.set(OAUTH_COOKIE, "", cookieOptions(request, 0, "/api/auth"));
     return response;
   };
@@ -24,7 +30,6 @@ export async function GET(request: NextRequest) {
 
   const params = request.nextUrl.searchParams;
   if (params.get("error")) return fail("cancelled");
-  const flow = await verifyToken<FlowClaims>(request.cookies.get(OAUTH_COOKIE)?.value, setup.secret, "oauth");
   if (!flow || params.get("state") !== flow.state) return fail("expired");
   const code = params.get("code");
   if (!code) return fail("failed");

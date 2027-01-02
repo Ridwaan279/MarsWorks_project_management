@@ -36,9 +36,10 @@ check that their existing Member row has the correct `teamId` and linked email.
   | Technical Advisor | Yes | Yes |
   | Team Member | Yes | No |
 
-Until sign-in is switched on, the site stays open exactly as before and every
-page says so in a banner, so the deploy that brought this in cannot lock the
-team out. It takes about fifteen minutes to switch on.
+Until sign-in is switched on, nobody can get past the sign-in page of a site on
+Vercel; only a copy run on your own computer is open. That way a preview, or a
+deployment the keys did not reach, never leaves the live tasks open to whoever
+finds its address. It takes about fifteen minutes to switch on.
 
 ## Part 1 -- Google (about 10 minutes)
 
@@ -108,9 +109,9 @@ list. Names are never used to work out who someone is.
 - **Someone joins**: add them to `prisma/members.ts`. Once that has deployed, put
   their university address in Supabase (**Table Editor > Member**, their row,
   `email`). Until then they are view-only.
-- **Someone leaves**: clear their `email` in Supabase to make them view-only the
-  next time they sign in. A session they already have lasts up to 30 days; any AI
-  app they connected stops at once.
+- **Someone leaves**: clear their `email` in Supabase to stop them
+  editing at once, including anywhere they are already signed in and any AI app
+  they connected. They can still look around.
 - **Signing out**: click your initials, top right.
 - **A session lasts 30 days**, then Google is asked again.
 
@@ -124,10 +125,10 @@ list. Names are never used to work out who someone is.
 - *Google says the app is blocked, or `admin_policy_enforced`*: the
   university's Google admins do not allow sign-in to this app. Ask IT Services
   to allow "MarsWorks Mission Control" (sign-in only: name and email). Until
-  then, removing the three variables reopens the site.
-- *Everyone is locked out*: `/api/health` says what is wrong. Removing
-  `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `AUTH_SECRET` and redeploying
-  reopens the site to anyone with the link.
+  then, nobody can sign in, though "View as guest" still works.
+- *Everyone is locked out*: `/api/health` says what is wrong. All three of
+  `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `AUTH_SECRET` must be set;
+  removing them does not reopen the site.
 
 ## What is protected, and how
 

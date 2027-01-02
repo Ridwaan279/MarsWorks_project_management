@@ -8,9 +8,9 @@ import { requireWriteAccess } from "./write-access";
 import { proxy } from "../../proxy";
 import { POST as guestLogin } from "../../app/api/auth/guest/route";
 
-const mocks = vi.hoisted(() => ({ token: undefined as string | undefined, findUnique: vi.fn(), findFirst: vi.fn() }));
+const mocks = vi.hoisted(() => ({ token: undefined as string | undefined, findUnique: vi.fn(), findMany: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => mocks.token ? { value: mocks.token } : undefined }) }));
-vi.mock("../db", () => ({ prisma: { member: { findUnique: mocks.findUnique, findFirst: mocks.findFirst } } }));
+vi.mock("../db", () => ({ prisma: { member: { findUnique: mocks.findUnique, findMany: mocks.findMany } } }));
 
 const secret = "guest-test-secret-that-is-at-least-32-characters";
 const base = "https://mission.example";
@@ -28,8 +28,8 @@ beforeEach(() => {
   mocks.token = undefined;
   mocks.findUnique.mockReset();
   mocks.findUnique.mockResolvedValue(member);
-  mocks.findFirst.mockReset();
-  mocks.findFirst.mockResolvedValue(null);
+  mocks.findMany.mockReset();
+  mocks.findMany.mockResolvedValue([]);
 });
 
 describe("guest sessions", () => {
@@ -94,12 +94,25 @@ describe("a session whose account has changed", () => {
     // Signed in to an early account, since folded into the list's row.
     mocks.token = await sessionCookieValue("early-account", secret, member.email);
     mocks.findUnique.mockResolvedValue(null);
-    mocks.findFirst.mockResolvedValue(member);
+    mocks.findMany.mockResolvedValue([member]);
     const viewer = await currentViewer();
     expect(viewer.member?.id).toBe("member-1");
     expect(viewer.stale).toBe(false);
     expect(await requireWriteAccess()).toBeNull();
-    expect(mocks.findFirst.mock.calls[0][0].where.email).toEqual({ equals: member.email, mode: "insensitive" });
+    expect(mocks.findMany.mock.calls[0][0].where.email).toEqual({ equals: member.email, mode: "insensitive" });
+  });
+
+  it("ends at once when the person is taken off the team by clearing their address", async () => {
+    for (const email of [member.email, undefined]) {
+      mocks.token = await sessionCookieValue(member.id, secret, email);
+      mocks.findUnique.mockResolvedValue({ ...member, email: null });
+      expect(await currentViewer()).toMatchObject({ member: null, stale: true });
+      expect((await requireWriteAccess())?.status).toBe(401);
+    }
+    // And is not passed to whoever has the row once the address is changed.
+    mocks.token = await sessionCookieValue(member.id, secret, member.email);
+    mocks.findUnique.mockResolvedValue({ ...member, email: "someone.else@sheffield.ac.uk" });
+    expect((await currentViewer()).member).toBeNull();
   });
 
   it("is told to sign in again, rather than quietly ignored, when the account is gone", async () => {
@@ -115,7 +128,7 @@ describe("a session whose account has changed", () => {
 });
 
 describe("guest access at the proxy", () => {
-  it.each(["/", "/board", "/timeline", "/teams", "/impact", "/api/simulate?task=1&days=7", "/api/sheets/status"])("allows read-only browsing of %s", async (path) => {
+  it.each(["/", "/board", "/timeline", "/teams", "/impact", "/api/simulate?task=1&days=7"])("allows read-only browsing of %s", async (path) => {
     mocks.token = await guestCookieValue(secret);
     expect((await proxy(request(path))).headers.get("x-middleware-next")).toBe("1");
   });

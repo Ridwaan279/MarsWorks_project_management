@@ -8,6 +8,7 @@
  */
 import { cookies } from "next/headers";
 import { prisma } from "../db";
+import { memberByEmail, sameEmail } from "./accounts";
 import { authSetup, SESSION_COOKIE, SESSION_DAYS } from "./config";
 import type { GuestClaims } from "./guest";
 import { canDeleteTasks, type Role } from "./roles";
@@ -64,11 +65,12 @@ export async function currentViewer(): Promise<Viewer> {
   const claims = await verifyToken<SessionClaims>(token, setup.secret, "session");
   if (!claims || typeof claims.sub !== "string") return { mode: "on", guest: false, offTeam: false, member: null, stale: false };
   const select = { id: true, name: true, email: true, role: true, teamId: true } as const;
-  const member =
-    (await prisma.member.findUnique({ where: { id: claims.sub }, select })) ??
-    (typeof claims.email === "string"
-      ? await prisma.member.findFirst({ where: { email: { equals: claims.email, mode: "insensitive" } }, select })
-      : null);
+  const { email } = claims;
+  const byId = await prisma.member.findUnique({ where: { id: claims.sub }, select });
+  // Someone is taken off the team by clearing their address, and that has to
+  // end a session they already have, not just stop the next one.
+  const current = byId?.email && (typeof email !== "string" || sameEmail(byId.email, email)) ? byId : null;
+  const member = current ?? (typeof email === "string" ? await memberByEmail(email) : null);
   return { mode: "on", guest: false, offTeam: false, member, stale: member === null };
 }
 

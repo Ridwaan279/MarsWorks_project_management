@@ -35,9 +35,8 @@ async function signIn(claims: Record<string, unknown> = {}) {
 beforeEach(() => {
   for (const [name, value] of Object.entries({ GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "x", AUTH_SECRET: secret, AUTH_URL: base })) vi.stubEnv(name, value);
   for (const fn of Object.values(db)) fn.mockReset();
-  db.findFirst.mockResolvedValue(null);
-  // A lead with the stranger's name and no address on file.
-  db.findMany.mockResolvedValue([{ id: "lead", name: "Sam Stranger" }]);
+  // The database's match reads _ as any letter, so it can offer a lookalike.
+  db.findMany.mockResolvedValue([{ id: "lead", name: "Sam Stranger", email: "strangez@sheffield.ac.uk" }]);
   jar.token = undefined;
 });
 
@@ -61,14 +60,14 @@ describe("signing in from outside the team", () => {
   });
 
   it("gives someone whose address is on file their own account", async () => {
-    db.findFirst.mockResolvedValue({ id: "member-1" });
+    db.findMany.mockResolvedValue([{ id: "lead", email: "strangez@sheffield.ac.uk" }, { id: "member-1", email: "Stranger@sheffield.ac.uk" }]);
     await signIn();
     expect(await verifyToken(jar.token, secret, "session")).toMatchObject({ sub: "member-1" });
   });
 
   it("still turns away accounts from anywhere else", async () => {
     const response = await signIn({ email: "someone@gmail.com", hd: undefined });
-    expect(response.headers.get("location")).toBe(`${base}/login?error=domain`);
+    expect(response.headers.get("location")).toBe(`${base}/login?error=domain&next=%2Fboard`);
     expect(jar.token).toBeFalsy();
   });
 });

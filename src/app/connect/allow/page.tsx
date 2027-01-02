@@ -28,18 +28,18 @@ function Frame({ title, children }: { title: string; children: React.ReactNode }
 }
 
 /** Asks whether to connect the app that /connect/authorize has checked. */
-export default async function AllowPage({ searchParams }: { searchParams: Promise<{ problem?: string }> }) {
+export default async function AllowPage({ searchParams }: { searchParams: Promise<{ problem?: string | string[] }> }) {
   const [{ problem }, viewer, store] = await Promise.all([searchParams, currentViewer(), cookies()]);
   const setup = authSetup();
   const cookie = store.get(REQUEST_COOKIE)?.value;
   const asked = setup.mode === "on" && cookie ? await readRequest(cookie, setup.secret) : null;
   const app = asked ? appAt(asked.redirect) : null;
 
-  const stopped = setup.mode !== "on" ? "setup" : problem ? problem : asked && app ? null : "expired";
+  const stopped = setup.mode !== "on" ? "setup" : problem ? String(problem) : asked && app ? null : "expired";
   if (stopped || setup.mode !== "on" || !cookie || !asked || !app) {
     return (
       <Frame title="Couldn't connect">
-        <p className="text-base text-ink-2 text-pretty">{PROBLEMS[stopped ?? "expired"] ?? PROBLEMS.expired}</p>
+        <p className="text-base text-ink-2 text-pretty">{stopped && Object.hasOwn(PROBLEMS, stopped) ? PROBLEMS[stopped] : PROBLEMS.expired}</p>
         <Link href="/connect" className={BUTTON_OUTLINE}>
           How to connect
         </Link>

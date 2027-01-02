@@ -78,7 +78,7 @@ export async function GET() {
     ok: hasUrl,
     detail: hasUrl
       ? "Present in the environment."
-      : "Missing. Add it in Vercel under Settings > Environment Variables, ticked for Production, Preview and Development, then redeploy.",
+      : "Missing. Add it in Vercel under Settings > Environment Variables, ticked for Production only (a preview that shares it changes the live board), then redeploy.",
   });
 
   if (!hasUrl) {

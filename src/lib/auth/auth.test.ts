@@ -106,6 +106,12 @@ describe("rules", () => {
     expect(safeNext("https://evil.example")).toBe("/");
     expect(safeNext("//evil.example")).toBe("/");
     expect(safeNext("/\\evil.example")).toBe("/");
+    // Browsers drop tabs and newlines, which would make these other sites.
+    for (const sly of ["/\t/evil.example", "/\n\\evil.example", "/\r/evil.example", "/.//evil.example", "/a/..//evil.example"]) {
+      expect(safeNext(sly)).toBe("/");
+    }
+    expect(safeNext(["/a", "/b"])).toBe("/");
+    expect(safeNext("/board?new=a%20b&t=1#x")).toBe("/board?new=a%20b&t=1#x");
     expect(safeNext("/login")).toBe("/");
     expect(safeNext(undefined)).toBe("/");
   });

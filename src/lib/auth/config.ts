@@ -2,10 +2,13 @@
  * Sign-in settings, from the environment. See docs/sign-in.md for setting
  * them up in Google Cloud and Vercel.
  *
- * Until all three are set, sign-in is "off" and the site stays open as it was,
- * with a banner saying so: switching this on must not lock the team out
- * between a deploy and someone adding the keys. Some but not all set is
- * "incomplete", which locks the site rather than guessing.
+ * With none of the three set, sign-in is "off" and the site is open, with a
+ * banner saying so: that is for a copy on someone's own computer. Some but not
+ * all set is "incomplete", which locks the site rather than guessing.
+ *
+ * On Vercel, none set is "incomplete" too. A preview, or a deployment the keys
+ * did not reach, can share the live database, and open would mean anyone
+ * who finds its address can edit and delete the team's tasks.
  */
 
 /** Only addresses at this domain, on accounts the university manages. */
@@ -26,7 +29,9 @@ export type AuthSetup =
 export function authSetup(): AuthSetup {
   const values = REQUIRED.map((name) => process.env[name]?.trim() ?? "");
   const missing = REQUIRED.filter((_, i) => !values[i]);
-  if (missing.length === REQUIRED.length) return { mode: "off" };
+  if (missing.length === REQUIRED.length) {
+    return process.env.VERCEL ? { mode: "incomplete", missing: [...missing] } : { mode: "off" };
+  }
   // A short secret would make the session signature guessable.
   if ((values[2] ?? "").length > 0 && (values[2] ?? "").length < 32) {
     return { mode: "incomplete", missing: ["AUTH_SECRET (at least 32 characters)"] };
@@ -70,9 +75,21 @@ export function siteUrl(request: Request, path: string): URL {
   return new URL(path, publicOrigin(request));
 }
 
-/** A same-site path to return to after signing in, never another site. */
-export function safeNext(next: string | null | undefined): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
-  if (next.startsWith("/login") || next.startsWith("/api/auth")) return "/";
-  return next;
+/**
+ * A same-site path to return to after signing in, never another site. Judged
+ * on the address a browser would make of it, not the text: browsers drop tabs
+ * and newlines and read "\\" as "/", so "/<tab>/evil.example" is another site.
+ */
+export function safeNext(next: unknown): string {
+  if (typeof next !== "string" || !next.startsWith("/")) return "/";
+  const here = "http://this-site.invalid";
+  let url: URL;
+  try {
+    url = new URL(next, here);
+  } catch {
+    return "/";
+  }
+  if (url.origin !== here || url.pathname.startsWith("//")) return "/";
+  if (url.pathname.startsWith("/login") || url.pathname.startsWith("/api/auth")) return "/";
+  return url.pathname + url.search + url.hash;
 }

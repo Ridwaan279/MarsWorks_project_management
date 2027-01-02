@@ -19,14 +19,15 @@ const MESSAGES: Record<string, string> = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; next?: string; signedOut?: string }>;
+  // A repeated one arrives as a list.
+  searchParams: Promise<Record<"error" | "next" | "signedOut", string | string[] | undefined>>;
 }) {
   const [params, viewer] = await Promise.all([searchParams, currentViewer()]);
   const next = safeNext(params.next);
   if (viewer.member || viewer.mode === "off") redirect(next);
 
   const setup = authSetup();
-  const message = params.error ? (MESSAGES[params.error] ?? MESSAGES.failed) : null;
+  const message = params.error ? (Object.hasOwn(MESSAGES, String(params.error)) ? MESSAGES[String(params.error)] : MESSAGES.failed) : null;
 
   return (
     <div className="grid min-h-[calc(100dvh-3.5rem)] overflow-hidden md:grid-cols-[1.15fr_1fr]">

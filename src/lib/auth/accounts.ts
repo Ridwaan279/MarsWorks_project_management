@@ -11,11 +11,24 @@ import { prisma } from "../db";
 import type { Identity } from "./google";
 
 export async function memberForSignIn(identity: Identity): Promise<{ id: string } | null> {
-  const member = await prisma.member.findFirst({
-    where: { email: { equals: identity.email, mode: "insensitive" } },
-    select: { id: true },
-  });
+  const member = await memberByEmail(identity.email);
   if (!member) return null;
   await prisma.member.update({ where: { id: member.id }, data: { lastSignInAt: new Date() } });
-  return member;
+  return { id: member.id };
+}
+
+/**
+ * The member with this address, ignoring case. The database's case-insensitive
+ * match treats _ and % as wildcards, so what it finds is checked again here.
+ */
+export async function memberByEmail(email: string) {
+  const found = await prisma.member.findMany({
+    where: { email: { equals: email, mode: "insensitive" } },
+    select: { id: true, name: true, email: true, role: true, teamId: true },
+  });
+  return found.find((m) => sameEmail(m.email, email)) ?? null;
+}
+
+export function sameEmail(a: string | null, b: string): boolean {
+  return a !== null && a.toLowerCase() === b.toLowerCase();
 }
