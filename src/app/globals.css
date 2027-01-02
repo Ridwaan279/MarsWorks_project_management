@@ -390,3 +390,26 @@ button:not(:disabled):active {
       linear-gradient(to top, var(--stage), transparent 26%);
   }
 }
+
+/* Mars, on the Overview. Mixed with whatever the theme's card is, so one set
+   of colours does for both. */
+.mars-far {
+  fill: color-mix(in oklab, #b4532c 26%, var(--color-card));
+}
+.mars-mid {
+  fill: color-mix(in oklab, #b4532c 46%, var(--color-card));
+}
+.mars-near {
+  fill: color-mix(in oklab, #a8482a 74%, var(--color-card));
+}
+.mars-route {
+  stroke: color-mix(in srgb, white 62%, transparent);
+}
+/* A flag, notched at its loose end. */
+.flag {
+  clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%);
+}
+/* The rover behind the Overview's heading fades out before it reaches the words. */
+.hero-rover {
+  mask-image: linear-gradient(to right, transparent, black 42%);
+}

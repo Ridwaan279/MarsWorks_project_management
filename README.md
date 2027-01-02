@@ -121,7 +121,9 @@ The rover on the sign-in page is drawn live with three.js and modelled in code,
 in `src/components/rover`: `team/` is the team's own rover, from its CAD, and
 `classic/` the first, six-wheeled one, kept as a backup. `kit.ts` has the parts
 they share and `scene.ts` the ground, light and camera. Only that page downloads
-it, after the page itself has loaded.
+it, after the page itself has loaded. The Overview shows pictures of the same
+rover: the sign-in page's `poster.webp`, and `side.webp` from
+`scripts/rover-side.mjs`.
 
 To show the other rover, change `team` to `classic` (or back) in both `model.ts`
 and `pictures.ts`. After changing how one looks, remake its loading picture with

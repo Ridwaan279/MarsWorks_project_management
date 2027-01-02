@@ -1,9 +1,12 @@
+import clsx from "clsx";
 import Link from "next/link";
 import { differenceInCalendarDays, format } from "date-fns";
 import { loadProjectView } from "@/lib/project";
 import { STATUS_LABEL } from "@/lib/domain";
 import { currentViewer } from "@/lib/auth/session";
-import { EmptyState, HealthLabel, PageHeader, SectionHeading, formatDays } from "@/components/ui";
+import { EmptyState, HealthLabel, SectionHeading, formatDays } from "@/components/ui";
+import { MilestoneRoute } from "@/components/MilestoneRoute";
+import { poster, posterSmall } from "@/components/rover/team/pictures";
 import { SheetSyncStatus } from "@/components/SheetSyncStatus";
 import { TaskRow } from "@/components/TaskRow";
 
@@ -14,13 +17,19 @@ export const dynamic = "force-dynamic";
 /** How many of the viewer's own tasks to list before pointing at the board. */
 const MINE_SHOWN = 6;
 
+/** Never split at its hyphen in the heading. */
+const SUB_TEAMS = <span className="whitespace-nowrap">sub-teams</span>;
+
+const HERO_LINK =
+  "rounded font-medium text-[#ff8a3d] underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#ff8a3d]";
+
 /**
  * The page a sub-team lead opens to answer "is anyone behind?", and a member
  * opens to answer "what should I be doing?".
  *
  * The heading is the answer to the first; the sub-teams under it are the
  * detail, each a link into the page that explains it. Beside them are the
- * viewer's own tasks and the deadlines.
+ * viewer's own tasks, and under both the deadlines.
  */
 export default async function OverviewPage() {
   const [project, viewer] = await Promise.all([loadProjectView(), currentViewer()]);
@@ -54,44 +63,56 @@ export default async function OverviewPage() {
 
   return (
     <div className="mx-auto max-w-[78rem] px-4 pt-8 pb-10 sm:px-6 sm:pt-12">
-      <PageHeader
-        title={
-          behindCount > 0
-            ? `${behindCount} of ${project.teams.length} sub-teams ${behindCount === 1 ? "is" : "are"} behind schedule`
-            : atRiskCount > 0
-              ? `${atRiskCount} of ${project.teams.length} sub-teams ${atRiskCount === 1 ? "needs" : "need"} attention`
-              : "Every sub-team is on track"
-        }
-        aside={
-          <div className="space-y-0.5 text-sm text-ink-2 sm:text-right">
-            <p className="tabular-nums">{format(project.asOf, "EEEE d MMMM yyyy")}</p>
+      {/* The team's rover at dusk, in both themes: it is a picture, so its
+          words have colours of their own. */}
+      <header className="relative overflow-hidden rounded-xl bg-[#0e0b0a] text-[#f2f4f7]">
+        <picture>
+          <source media="(max-width: 63.99rem)" srcSet={posterSmall.src} />
+          <img
+            src={poster.src}
+            width={poster.width}
+            height={poster.height}
+            alt="The MarsWorks rover on Martian ground"
+            fetchPriority="high"
+            className="hero-rover absolute -right-32 -bottom-12 w-[33rem] max-w-none sm:-right-40 sm:-bottom-16 sm:w-[44rem] lg:-right-20 lg:-bottom-14 lg:w-[46rem]"
+          />
+        </picture>
+        <div className="relative flex min-h-[25rem] flex-col gap-2 px-5 py-6 sm:min-h-[19rem] sm:max-w-[30rem] sm:px-8 sm:py-8 lg:max-w-[34rem]">
+          <p className="text-sm text-[#b9bec7] tabular-nums">{format(project.asOf, "EEEE d MMMM yyyy")}</p>
+          <h1 className="type-wide text-[2rem] leading-[1.08] font-bold tracking-tight text-balance sm:text-[2.75rem]">
+            {behindCount > 0
+              ? <>{behindCount} of {project.teams.length} {SUB_TEAMS} {behindCount === 1 ? "is" : "are"} behind schedule</>
+              : atRiskCount > 0
+                ? <>{atRiskCount} of {project.teams.length} {SUB_TEAMS} {atRiskCount === 1 ? "needs" : "need"} attention</>
+                : "Every sub-team is on track"}
+          </h1>
+          <p data-tour="summary" className="mt-1 w-fit text-base text-[#d3d7dd] text-pretty">
+            {staleCount === 0 && undatedCount === 0 ? (
+              `All ${openTasks.length} open tasks are up to date and have an end date.`
+            ) : (
+              <>
+                {staleCount > 0 ? (
+                  <Link href="/teams#update" className={HERO_LINK}>
+                    {staleCount} {staleCount === 1 ? "task needs" : "tasks need"} an update
+                  </Link>
+                ) : null}
+                {staleCount > 0 && undatedCount > 0 ? " and " : null}
+                {undatedCount > 0 ? (
+                  <Link href="/teams#undated" className={HERO_LINK}>
+                    {undatedCount} {undatedCount === 1 ? "has" : "have"} no end date
+                  </Link>
+                ) : null}
+                .
+              </>
+            )}
+          </p>
+          <div className="text-sm text-[#b9bec7]">
             <SheetSyncStatus />
           </div>
-        }
-      >
-        <p data-tour="summary" className="text-base text-ink-2 text-pretty">
-          {staleCount === 0 && undatedCount === 0 ? (
-            `All ${openTasks.length} open tasks are up to date and have an end date.`
-          ) : (
-            <>
-              {staleCount > 0 ? (
-                <Link href="/teams#update" className="font-medium text-accent underline-offset-2 hover:underline">
-                  {staleCount} {staleCount === 1 ? "task needs" : "tasks need"} an update
-                </Link>
-              ) : null}
-              {staleCount > 0 && undatedCount > 0 ? " and " : null}
-              {undatedCount > 0 ? (
-                <Link href="/teams#undated" className="font-medium text-accent underline-offset-2 hover:underline">
-                  {undatedCount} {undatedCount === 1 ? "has" : "have"} no end date
-                </Link>
-              ) : null}
-              .
-            </>
-          )}
-        </p>
-      </PageHeader>
+        </div>
+      </header>
 
-      <div className="mt-10 grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className={clsx("mt-10 grid gap-x-16 gap-y-12", viewerId && "lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]")}>
         <section>
           <div className="flex items-baseline justify-between gap-4">
             <SectionHeading>Sub-teams</SectionHeading>
@@ -103,7 +124,7 @@ export default async function OverviewPage() {
             </Link>
           </div>
 
-          <ul data-tour="teams" className="mt-2">
+          <ul data-tour="teams" className={clsx("mt-2", !viewerId && "grid gap-x-16 md:grid-cols-2")}>
             {project.teams.map((team) => {
               const health = healthByTeam.get(team.id);
               if (!health) return null;
@@ -112,7 +133,7 @@ export default async function OverviewPage() {
                 <li key={team.id}>
                   <Link
                     href={`/teams#${team.key.toLowerCase()}`}
-                    className="-mx-3 block rounded-md px-3 py-2 transition-colors hover:bg-panel focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="-mx-3 block rounded-md px-3 py-2.5 transition-colors hover:bg-panel focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <div className="flex flex-wrap items-baseline gap-x-2.5 text-sm">
                       <h3 className="text-[15px] font-semibold">{team.name}</h3>
@@ -157,7 +178,7 @@ export default async function OverviewPage() {
                       aria-valuenow={health.completionPct}
                       aria-valuemin={0}
                       aria-valuemax={100}
-                      className="mt-1.5 h-1.5 overflow-hidden rounded-[2px]"
+                      className="mt-2 h-2.5 overflow-hidden rounded-[3px]"
                       style={{ backgroundColor: `color-mix(in srgb, ${team.colour} 20%, var(--color-bg))` }}
                     >
                       <div
@@ -172,7 +193,6 @@ export default async function OverviewPage() {
           </ul>
         </section>
 
-        <div className="space-y-12">
           {viewerId ? (
             <section>
               <SectionHeading count={mine.length}>Your tasks</SectionHeading>
@@ -217,64 +237,37 @@ export default async function OverviewPage() {
               ) : null}
             </section>
           ) : null}
-
-          <section>
-            <SectionHeading>Milestones</SectionHeading>
-            {milestones.length > 0 && !anyMilestoneWork ? (
-              <p className="mt-1 text-sm text-ink-2 text-pretty">
-                No tasks with an end date are linked to these yet, so there is no forecast for them.
-              </p>
-            ) : null}
-            <ul data-tour="milestones" className="mt-2 divide-y divide-line">
-              {milestones.map((milestone) => {
-                  const forecast = project.schedule.milestones.find((m) => m.id === milestone.id);
-                  const away = differenceInCalendarDays(milestone.targetDate, project.asOf);
-                  return (
-                    <li key={milestone.id} className="grid grid-cols-[4rem_minmax(0,1fr)] gap-x-4 py-3">
-                      {/* How long is left is the figure people come for. */}
-                      <p className={away < 0 ? "text-sm leading-6 text-ink-3" : "tabular-nums"}>
-                        {away < 0 ? (
-                          "Passed"
-                        ) : away === 0 ? (
-                          <span className="font-bold text-accent">Today</span>
-                        ) : (
-                          <>
-                            <span className="type-wide block text-2xl leading-6 font-bold">{away}</span>
-                            <span className="text-sm text-ink-2">{away === 1 ? "day" : "days"}</span>
-                          </>
-                        )}
-                      </p>
-                      <div className="min-w-0">
-                        <p className={away < 0 ? "text-[15px] leading-snug text-ink-2" : "text-[15px] leading-snug font-medium"}>
-                          {milestone.name}
-                        </p>
-                        <p className="mt-0.5 text-sm text-ink-2 tabular-nums">
-                          {format(milestone.targetDate, "d MMMM yyyy")}
-                          {away < 0 ? (
-                            <span className="font-medium text-danger">
-                              , {openByMilestone.get(milestone.id)} linked{" "}
-                              {openByMilestone.get(milestone.id) === 1 ? "task" : "tasks"} still open
-                            </span>
-                          ) : forecast?.hasFeedingWork ? (
-                            <>
-                              {", "}
-                              <HealthLabel
-                                level={
-                                  forecast.varianceDays > 2 ? "BEHIND" : forecast.varianceDays > 0 ? "AT_RISK" : "ON_TRACK"
-                                }
-                                label={formatDays(forecast.varianceDays)}
-                              />
-                            </>
-                          ) : null}
-                        </p>
-                      </div>
-                    </li>
-                  );
-                })}
-            </ul>
-          </section>
-        </div>
       </div>
+
+      {milestones.length > 0 ? (
+        <div className="mt-14">
+          <MilestoneRoute
+            aside={anyMilestoneWork ? undefined : "No tasks with an end date are linked to these yet, so there is no forecast for them."}
+            stops={milestones.map((milestone) => {
+              const forecast = project.schedule.milestones.find((m) => m.id === milestone.id);
+              const away = differenceInCalendarDays(milestone.targetDate, project.asOf);
+              const open = openByMilestone.get(milestone.id) ?? 0;
+              return {
+                id: milestone.id,
+                name: milestone.name,
+                date: milestone.targetDate,
+                away,
+                note:
+                  away < 0 ? (
+                    <span className="font-medium text-danger">
+                      {open} linked {open === 1 ? "task" : "tasks"} still open
+                    </span>
+                  ) : forecast?.hasFeedingWork ? (
+                    <HealthLabel
+                      level={forecast.varianceDays > 2 ? "BEHIND" : forecast.varianceDays > 0 ? "AT_RISK" : "ON_TRACK"}
+                      label={formatDays(forecast.varianceDays)}
+                    />
+                  ) : null,
+              };
+            })}
+          />
+        </div>
+      ) : null}
 
       <footer className="mt-16 flex flex-wrap items-center justify-end border-t border-line pt-5 text-sm text-ink-2">
         <Link href="/privacy" className="rounded underline-offset-4 hover:text-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent">
